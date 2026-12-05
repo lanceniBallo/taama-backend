@@ -92,7 +92,7 @@ router.patch("/listings/:id", requirePartnerAuth, async (req, res) => {
     );
     if (!existingRows[0]) return res.status(404).json({ error: "Offre introuvable" });
     if (existingRows[0].status === "validee") {
-      return res.status(400).json({ error: "Une offre déjà validée ne peut plus être modifiée directement, contacte Taama." });
+      return res.status(400).json({ error: "Une offre déjà validée ne peut plus être modifiée directement, contacte Taama Sira." });
     }
 
     const { rows } = await pool.query(
@@ -128,7 +128,7 @@ router.delete("/listings/:id", requirePartnerAuth, async (req, res) => {
       "DELETE FROM listings WHERE id = $1 AND partner_id = $2 AND status != 'validee' RETURNING id",
       [id, req.partnerId]
     );
-    if (!rows[0]) return res.status(400).json({ error: "Offre introuvable ou déjà validée (contacte Taama pour la retirer)" });
+    if (!rows[0]) return res.status(400).json({ error: "Offre introuvable ou déjà validée (contacte Taama Sira pour la retirer)" });
     res.json({ success: true });
   } catch (error) {
     console.error("Erreur DELETE /partner/listings/:id :", error.message);

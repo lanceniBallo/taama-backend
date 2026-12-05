@@ -1,7 +1,7 @@
 {
-  "name": "Taama Partenaire",
-  "short_name": "Taama Pro",
-  "description": "Espace partenaire Taama : réservations, offres et revenus.",
+  "name": "Taama Sira Partenaire",
+  "short_name": "Taama Sira Pro",
+  "description": "Espace partenaire Taama Sira : réservations, offres et revenus.",
   "start_url": "/partenaire/",
   "scope": "/",
   "display": "standalone",

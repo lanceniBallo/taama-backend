@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Taama Partenaire</title>
+<title>Taama Sira Partenaire</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Taama Pro">
+<meta name="apple-mobile-web-app-title" content="Taama Sira Pro">
 <style>
   :root {
     --navy: #0A1F3D;
@@ -274,6 +274,52 @@
   /* L'installation se fait depuis la première page de l'application Taama */
   #install-box { display: none !important; }
 
+  /* ---------- Tableau de bord ---------- */
+  .stats-wrap { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .chip-row { display: flex; gap: 8px; }
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { background: #fff; border-radius: 12px; padding: 13px 14px; box-shadow: 0 2px 8px rgba(10,31,61,0.06); }
+  .kpi .k-label { color: #6B7690; font-size: 11.5px; }
+  .kpi .k-value { color: var(--navy); font-size: 19px; font-weight: 800; margin-top: 4px; }
+  .kpi .k-sub { color: #6B7690; font-size: 11.5px; margin-top: 2px; }
+  .panel { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(10,31,61,0.06); }
+  .panel h4 { margin: 0 0 12px; color: var(--navy); font-size: 13.5px; }
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 100%; }
+  .bar-col .bv { font-size: 10.5px; color: #6B7690; }
+  .bar-col .bb { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--navy); min-height: 4px; }
+  .bar-col .bb.top { background: #C08A3E; }
+  .bar-col .bl { font-size: 10.5px; color: #6B7690; }
+  .top-row { margin-bottom: 10px; }
+  .top-row .tr-head { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--navy); margin-bottom: 5px; gap: 8px; }
+  .top-row .tr-track { height: 8px; border-radius: 4px; background: #ECEEF2; overflow: hidden; }
+  .top-row .tr-fill { height: 8px; border-radius: 4px; background: var(--navy); }
+  .review-item { padding: 10px 0; border-top: 1px solid #EEF0F3; font-size: 12.5px; color: #3A4458; }
+  .review-item .ri-top { display: flex; justify-content: space-between; color: var(--navy); font-weight: 700; }
+  .review-item .ri-tags { color: #8A6A2A; font-size: 11.5px; margin-top: 3px; }
+
+  /* ---------- Embarquement (scan) ---------- */
+  .scan-btn { background: var(--navy); color: #fff; text-align: center; font-weight: 800; font-size: 13.5px; padding: 12px; border-radius: 12px; cursor: pointer; margin-bottom: 12px; }
+  #screen-scan { background: var(--navy-deep); }
+  .scan-head { padding: 16px 18px 10px; }
+  .scan-head h3 { font-family: Georgia, serif; color: #fff; font-size: 20px; margin: 6px 0 2px; }
+  .scan-count { color: var(--gold-soft); font-size: 12.5px; }
+  .scan-view { position: relative; margin: 8px 18px 0; height: 300px; border-radius: 20px; overflow: hidden; background: #0F1F38; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .scan-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scan-frame { position: relative; width: 200px; height: 200px; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 999px rgba(7,21,40,.45); }
+  .scan-msg { position: absolute; bottom: 12px; left: 12px; right: 12px; text-align: center; color: #C9D3E6; font-size: 12px; }
+  .scan-body { flex: 1; overflow-y: auto; padding: 14px 18px 18px; }
+  .scan-manual { display: flex; gap: 8px; }
+  .scan-manual input { flex: 1; min-width: 0; border: none; border-radius: 10px; padding: 12px; font-size: 15px; text-transform: uppercase; font-family: inherit; }
+  .scan-manual button { border: none; border-radius: 10px; padding: 0 16px; font-weight: 800; background: var(--gold); color: var(--navy-deep); font-size: 14px; cursor: pointer; }
+  .scan-result { margin-top: 14px; background: #fff; border-radius: 16px; padding: 16px; }
+  .scan-result .sr-title { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; }
+  .scan-result .sr-dot { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 17px; flex-shrink: 0; }
+  .scan-result .sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #EEF0F3; font-size: 13px; color: var(--navy); }
+  .scan-result .sr-grid span { display: block; color: #6B7690; font-size: 11px; }
+  .scan-result .sr-btn { margin-top: 14px; width: 100%; border: none; border-radius: 12px; padding: 14px 0; font-weight: 800; font-size: 15px; cursor: pointer; }
+  .boarded-tag { display: inline-block; margin-top: 6px; font-size: 10.5px; font-weight: 800; color: #1E6B2C; background: #D8EFDB; padding: 3px 8px; border-radius: 10px; }
+
   /* =============== VERSION ORDINATEUR (écran large) =============== */
   @media (min-width: 1024px) {
     html, body { background: var(--navy-deep); }
@@ -300,7 +346,7 @@
     #screen-main.active { display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
     #screen-main > * { grid-column: 2; }
     #tabbar { grid-column: 1; grid-row: 1 / span 3; flex-direction: column; gap: 4px; padding: 24px 14px; border-right: 1px solid #1E3A5F; background: var(--navy-deep); }
-    #tabbar::before { content: "Taama Pro"; display: block; font-family: Georgia, serif; font-size: 24px; font-weight: 700; color: #fff; padding: 4px 14px 22px; }
+    #tabbar::before { content: "Taama Sira Pro"; display: block; font-family: Georgia, serif; font-size: 24px; font-weight: 700; color: #fff; padding: 4px 14px 22px; }
     .tab-item { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; text-align: left; transition: background .15s; }
     .tab-item:hover { background: #FFFFFF0d; }
     .tab-item.active { background: #FFFFFF14; }
@@ -312,7 +358,14 @@
     #notif-banner { grid-row: 2; margin: 18px 40px 0 !important; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
     #notif-banner[hidden] { display: none !important; }
     #notif-banner #notif-enable { width: auto !important; margin-top: 0 !important; margin-left: auto; padding: 10px 22px !important; }
-    #tab-bookings, #tab-offers, #tab-history, #tab-finance, #tab-settings { grid-row: 3; min-height: 0; }
+    #tab-bookings, #tab-offers, #tab-history, #tab-finance, #tab-settings, #tab-stats { grid-row: 3; min-height: 0; }
+    .stats-wrap { padding: 24px 40px; max-width: 1100px; }
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .stats-cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+    .bars { height: 200px; }
+    #screen-scan { align-items: center; overflow-y: auto; }
+    #screen-scan > * { width: 100%; max-width: 620px; }
+    .scan-view { height: 380px; margin: 8px auto 0; width: calc(100% - 36px); }
 
     /* Listes en grille */
     #tab-bookings:not([style*="none"]), #tab-history-list, #tab-offers-list {
@@ -356,7 +409,7 @@
 
   <!-- SECTOR SELECT -->
   <div class="screen active" id="screen-select">
-    <div class="statusbar"><span id="clock">09:41</span><span>●●●● Taama</span></div>
+    <div class="statusbar"><span id="clock">09:41</span><span>●●●● Taama Sira</span></div>
     <div class="header">
       <a href="/app/" id="back-to-choice" aria-label="Retour au choix du profil" style="display:inline-block;color:#fff;font-size:26px;line-height:1;text-decoration:none;margin-bottom:10px">←</a>
       <h1>Espace Partenaire</h1>
@@ -368,7 +421,7 @@
     </div>
     <div class="grid" id="sector-grid"></div>
     <div id="install-box" class="install-box" hidden>
-      <div class="install-title">📲 Installer Taama Partenaire</div>
+      <div class="install-title">📲 Installer Taama Sira Partenaire</div>
       <div class="install-text" id="install-text"></div>
       <button class="install-btn" id="install-btn" hidden>Installer l'application</button>
       <div class="install-link">Lien à partager : <b id="install-url"></b></div>
@@ -377,20 +430,20 @@
 
   <!-- LOGIN -->
   <div class="screen" id="screen-login">
-    <div class="statusbar"><span id="clock2">09:41</span><span>●●●● Taama</span></div>
+    <div class="statusbar"><span id="clock2">09:41</span><span>●●●● Taama Sira</span></div>
     <div class="login-wrap">
       <div class="back-link" id="login-back" style="margin-bottom:12px;">← Retour</div>
       <div class="login-header">
         <div class="badge" id="login-icon"></div>
-        <h2>Taama Partenaire</h2>
+        <h2>Taama Sira Partenaire</h2>
         <div class="sector" id="login-sector"></div>
       </div>
       <div class="code-label">Entrez votre code partenaire</div>
       <div class="code-boxes" id="code-boxes"></div>
-      <div class="code-hint">Code à 8 caractères fourni par Taama</div>
+      <div class="code-hint">Code à 8 caractères fourni par Taama Sira</div>
       <div class="login-error" id="login-error"></div>
       <button class="btn-primary" id="login-btn">Se connecter</button>
-      <div class="login-help">Code perdu ou non reçu ? Contactez l'équipe Taama pour l'activation de votre espace partenaire.</div>
+      <div class="login-help">Code perdu ou non reçu ? Contactez l'équipe Taama Sira pour l'activation de votre espace partenaire.</div>
       <div class="demo-codes" id="demo-codes"></div>
     </div>
   </div>
@@ -416,6 +469,9 @@
       <button id="notif-enable" style="margin-top:9px;width:100%;background:#0A1F3D;color:#fff;border:none;border-radius:9px;padding:10px 0;font-weight:700;font-size:13px;cursor:pointer">Activer les notifications</button>
     </div>
     <div class="tab-content" id="tab-bookings" style="display:flex; flex-direction:column; padding:14px;"></div>
+
+    <!-- Tab: stats -->
+    <div id="tab-stats" style="display:none; flex-direction:column; flex:1; overflow-y:auto;"></div>
 
     <!-- Tab: offers -->
     <div id="tab-offers" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
@@ -468,6 +524,7 @@
 
     <div class="tabbar" id="tabbar">
       <div class="tab-item active" data-tab="bookings"><div class="tab-icon">☰</div><div class="tab-label">Réservations</div></div>
+      <div class="tab-item" data-tab="stats"><div class="tab-icon">▦</div><div class="tab-label">Tableau</div></div>
       <div class="tab-item" data-tab="offers"><div class="tab-icon">🏷</div><div class="tab-label">Offres</div></div>
       <div class="tab-item" data-tab="history"><div class="tab-icon">◷</div><div class="tab-label">Historique</div></div>
       <div class="tab-item" data-tab="finance"><div class="tab-icon">₣</div><div class="tab-label">Revenus</div></div>
@@ -490,6 +547,27 @@
     <div id="detail-actions"></div>
   </div>
 
+  <!-- SCAN (embarquement) -->
+  <div class="screen" id="screen-scan">
+    <div class="scan-head">
+      <div class="back-link" id="scan-back">← Retour</div>
+      <h3>Contrôle des billets</h3>
+      <div class="scan-count" id="scan-count"></div>
+    </div>
+    <div class="scan-view">
+      <video id="scan-video" playsinline muted></video>
+      <div class="scan-frame"></div>
+      <div class="scan-msg" id="scan-msg">Placez le QR code du billet dans le cadre</div>
+    </div>
+    <div class="scan-body">
+      <div class="scan-manual">
+        <input id="scan-input" placeholder="Ou tapez la référence (TM-…)" autocomplete="off">
+        <button id="scan-check">Vérifier</button>
+      </div>
+      <div id="scan-result"></div>
+    </div>
+  </div>
+
   <!-- OFFER FORM -->
   <div class="screen" id="screen-offer-form">
     <div class="detail-header">
@@ -499,7 +577,7 @@
     <div class="detail-body" id="offer-form-body" style="overflow-y:auto;"></div>
     <div style="padding:14px;flex-shrink:0;">
       <div id="offer-form-error" style="color:var(--danger);font-size:12.5px;margin-bottom:8px;"></div>
-      <div id="offer-form-submit" style="background:var(--gold);color:var(--navy-deep);text-align:center;font-weight:800;font-size:14px;padding:14px;border-radius:12px;cursor:pointer;">Envoyer à Taama pour validation</div>
+      <div id="offer-form-submit" style="background:var(--gold);color:var(--navy-deep);text-align:center;font-weight:800;font-size:14px;padding:14px;border-radius:12px;cursor:pointer;">Envoyer à Taama Sira pour validation</div>
     </div>
   </div>
 
@@ -508,7 +586,11 @@
 
 <script>
 /* ---------------- API CONFIG ---------------- */
-const API_BASE = "https://taama-backend-production.up.railway.app";
+// Le serveur est celui qui a servi la page (adresse Railway ou nom de domaine Taama) ;
+// adresse Railway par défaut si la page est ouverte autrement (fichier local, aperçu).
+const API_BASE = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? location.origin
+  : "https://taama-backend-production.up.railway.app";
 
 /* ---------------- DATA ---------------- */
 const CATEGORIES = [
@@ -531,16 +613,16 @@ function esc(v) {
 // Commission Taama : configurable par secteur. Le calcul est affiché ici à titre
 // de répartition commerciale ; la source de vérité pour l'encaissement doit rester le backend.
 const COMMISSION_RATES = {
-  bus: 0.08,
-  hotel: 0.12,
+  bus: 0.05,
+  hotel: 0.05,
   airline: 0.05,
-  car_rental: 0.10,
-  insurance: 0.15,
-  real_estate: 0.10,
-  taxi: 0.10,
+  car_rental: 0.05,
+  insurance: 0.05,
+  real_estate: 0.05,
+  taxi: 0.05,
 };
 function commissionRateForPartner() {
-  return COMMISSION_RATES[state.category?.type] ?? 0.10;
+  return COMMISSION_RATES[state.category?.type] ?? 0.05;
 }
 
 // Traduit le type de partenaire vers le type d'offre utilisé par le backend (table listings)
@@ -623,8 +705,11 @@ const OFFER_FIELDS = {
 function money(v) { return Number(v || 0).toLocaleString('fr-FR') + ' XOF'; }
 function financeForBooking(b) {
   const gross = Number(b.price_fcfa || 0);
-  const rate = commissionRateForPartner();
-  const commission = Math.round(gross * rate);
+  // Commission enregistrée par le serveur au moment de la réservation (taux réglé dans l'admin)
+  const stored = Number(b.commission_fcfa);
+  const storedRate = Number(b.commission_rate);
+  const rate = stored > 0 && gross > 0 ? stored / gross : (storedRate > 0 ? storedRate / 100 : commissionRateForPartner());
+  const commission = stored > 0 ? stored : Math.round(gross * rate);
   const net = Math.max(0, gross - commission);
   const confirmed = b.status === 'Confirmé';
   const excluded = b.status === 'Rejeté' || b.status === 'Annulé';
@@ -822,6 +907,7 @@ async function fetchBookings() {
   }
   if (state.activeTab === "bookings") renderBookingsTab();
   if (state.activeTab === "history") renderHistoryTab();
+  if (state.activeTab === "stats") renderStatsTab();
 }
 
 function logoutPartner() {
@@ -832,7 +918,7 @@ function logoutPartner() {
   state.activeTab = "bookings";
   localStorage.removeItem("taama_partner_token");
   localStorage.removeItem("taama_partner_data");
-  localStorage.removeItem("taama_role"); // au prochain lancement de l'app Taama : choix Client / Partenaire
+  localStorage.removeItem("taama_role"); // au prochain lancement de l'app Taama Sira : choix Client / Partenaire
   knownBookingIds = null;
   BOOKINGS = [];
   showScreen("screen-select");
@@ -850,28 +936,32 @@ function switchTab(tab) {
   $("tab-history").style.display = tab === "history" ? "flex" : "none";
   $("tab-finance").style.display = tab === "finance" ? "flex" : "none";
   $("tab-settings").style.display = tab === "settings" ? "flex" : "none";
-  $("main-title").textContent = tab === "bookings" ? "Réservations" : tab === "offers" ? "Mes offres" : tab === "history" ? "Historique" : tab === "finance" ? "Revenus" : "Paramètres";
+  $("tab-stats").style.display = tab === "stats" ? "flex" : "none";
+  $("main-title").textContent = tab === "bookings" ? "Réservations" : tab === "stats" ? "Tableau de bord" : tab === "offers" ? "Mes offres" : tab === "history" ? "Historique" : tab === "finance" ? "Revenus" : "Paramètres";
   $("live-wrap").style.visibility = tab === "bookings" ? "visible" : "hidden";
 
   if (tab === "bookings") renderBookingsTab();
   if (tab === "offers") fetchOffers();
   if (tab === "history") renderHistoryTab();
   if (tab === "finance") renderFinanceTab();
+  if (tab === "stats") renderStatsTab();
 }
 
 function currentBookings() {
   return [...BOOKINGS].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
+const SCAN_BTN = `<div class="scan-btn" id="open-scan" style="grid-column:1/-1">📷 Scanner un billet (embarquement / arrivée)</div>`;
 function renderBookingsTab() {
   const bookings = currentBookings();
   const cat = state.category;
   if (bookings.length === 0) {
-    $("tab-bookings").innerHTML = `<div class="empty-state">${cat.empty}</div>`;
-    return;
+    $("tab-bookings").innerHTML = SCAN_BTN + `<div class="empty-state">${cat.empty}</div>`;
+  } else {
+    $("tab-bookings").innerHTML = SCAN_BTN + bookings.map(bookingCardHTML).join("");
+    bindBookingCards("#tab-bookings");
   }
-  $("tab-bookings").innerHTML = bookings.map(bookingCardHTML).join("");
-  bindBookingCards("#tab-bookings");
+  $("open-scan").addEventListener("click", openScan);
 }
 
 /* ---------------- OFFERS ---------------- */
@@ -897,7 +987,7 @@ async function fetchOffers() {
 
 function renderOffersTab() {
   if (!OFFERS.length) {
-    $("tab-offers-list").innerHTML = `<div class="empty-state">Aucune offre pour le moment. Crée ta première offre pour commencer à être visible sur Taama.</div>`;
+    $("tab-offers-list").innerHTML = `<div class="empty-state">Aucune offre pour le moment. Crée ta première offre pour commencer à être visible sur Taama Sira.</div>`;
     return;
   }
   $("tab-offers-list").innerHTML = OFFERS.map(o => `
@@ -918,7 +1008,7 @@ function renderOffersTab() {
       const offer = OFFERS.find(o => String(o.id) === card.dataset.id);
       if (!offer) return;
       if (offer.status === "validee") {
-        toast("Cette offre est déjà validée. Contacte Taama pour la modifier.");
+        toast("Cette offre est déjà validée. Contacte Taama Sira pour la modifier.");
         return;
       }
       openOfferForm(offer);
@@ -1009,17 +1099,17 @@ $("offer-form-submit").addEventListener("click", async () => {
       $("offer-form-error").textContent = data.error || "Erreur lors de l'envoi.";
       return;
     }
-    toast(editingOfferId ? "Offre mise à jour, en attente de validation" : "Offre envoyée à Taama pour validation");
+    toast(editingOfferId ? "Offre mise à jour, en attente de validation" : "Offre envoyée à Taama Sira pour validation");
     showScreen("screen-main");
     await fetchOffers();
   } catch (err) {
     $("offer-form-error").textContent = "Erreur de connexion au serveur.";
   } finally {
-    $("offer-form-submit").textContent = "Envoyer à Taama pour validation";
+    $("offer-form-submit").textContent = "Envoyer à Taama Sira pour validation";
   }
 });
 
-const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money" };
+const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money", wave: "Wave", orange_money: "Orange Money", moov_money: "Moov Money", manuel: "Manuel" };
 const OPTION_LABELS = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
 
 function bookingCardHTML(b) {
@@ -1036,7 +1126,8 @@ function bookingCardHTML(b) {
         <span class="card-amount">${money(b.price_fcfa)}</span>
         <span class="card-date">${formatDate(b.created_at)}</span>
       </div>
-      ${(() => { const f = financeForBooking(b); return `<div class="card-finance"><span class="commission">Taama : -${money(f.commission)} (${Math.round(f.rate*100)}%)</span><span class="net">Partenaire : ${money(f.net)}</span></div>`; })()}
+      ${(() => { const f = financeForBooking(b); return `<div class="card-finance"><span class="commission">Taama Sira : -${money(f.commission)} (${Math.round(f.rate*100)}%)</span><span class="net">Partenaire : ${money(f.net)}</span></div>`; })()}
+      ${b.boarded_at ? `<span class="boarded-tag">✓ Billet scanné ${esc(formatDate(b.boarded_at))}</span>` : ''}
     </div>`;
 }
 
@@ -1091,7 +1182,7 @@ function renderFinanceTab() {
   $("finance-content").innerHTML = `
     <div class="finance-grid">
       <div class="finance-card"><div class="finance-label">CA réservé</div><div class="finance-value">${money(gross)}</div></div>
-      <div class="finance-card"><div class="finance-label">Commission Taama</div><div class="finance-value">${money(commission)}</div></div>
+      <div class="finance-card"><div class="finance-label">Commission Taama Sira</div><div class="finance-value">${money(commission)}</div></div>
       <div class="finance-card"><div class="finance-label">Votre revenu confirmé</div><div class="finance-value">${money(net)}</div></div>
       <div class="finance-card"><div class="finance-label">En attente</div><div class="finance-value">${money(pending)}</div></div>
     </div>
@@ -1100,7 +1191,7 @@ function renderFinanceTab() {
       <h4>Répartition des réservations confirmées</h4>
       <div class="detail-row"><span class="label">Réservations confirmées</span><span class="value">${confirmed.length}</span></div>
       <div class="detail-row"><span class="label">Brut</span><span class="value">${money(confirmed.reduce((s,f)=>s+f.gross,0))}</span></div>
-      <div class="detail-row"><span class="label">Commission Taama</span><span class="value">${money(commission)}</span></div>
+      <div class="detail-row"><span class="label">Commission Taama Sira</span><span class="value">${money(commission)}</span></div>
       <div class="detail-row"><span class="label">Net partenaire</span><span class="value">${money(net)}</span></div>
     </div>
     <div class="finance-section" id="withdraw-section">
@@ -1168,7 +1259,7 @@ document.addEventListener("click", async (e) => {
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { alert(data.error || `Erreur lors de la demande (code ${res.status}).`); return; }
-    alert("Demande de retrait envoyée. Elle sera traitée par Taama.");
+    alert("Demande de retrait envoyée. Elle sera traitée par Taama Sira.");
     loadWithdrawSection();
   }
 });
@@ -1204,8 +1295,9 @@ function openDetail(id) {
     <div class="detail-card">
       <h4>Paiement</h4>
       <div class="detail-row"><span class="label">Moyen</span><span class="value">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '—')}</span></div>
+      ${b.boarded_at ? `<div class="detail-row"><span class="label">Billet scanné</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
       <div class="detail-row"><span class="label">Payé par le client</span><span class="value">${money(b.price_fcfa)}</span></div>
-      <div class="detail-row"><span class="label">Commission Taama (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
+      <div class="detail-row"><span class="label">Commission Taama Sira (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
       <div class="detail-row"><span class="label">Votre revenu</span><span class="value" style="color:var(--success)">${money(fin.net)}</span></div>
     </div>
     ${(b.options && Object.keys(b.options).some(k => b.options[k])) ? `
@@ -1356,12 +1448,12 @@ function alertNewBookings(fresh) {
   const msg = fresh.length > 1 ? `${fresh.length} nouvelles réservations` : `Nouvelle réservation ${fresh[0].reference || ""} · ${money(fresh[0].price_fcfa)}`;
   toast("🔔 " + msg);
   if (document.hidden && pushSupported && Notification.permission === "granted") {
-    navigator.serviceWorker.ready.then(reg => reg.showNotification("Taama Pro", {
+    navigator.serviceWorker.ready.then(reg => reg.showNotification("Taama Sira Pro", {
       body: msg, icon: "icon-192.png", badge: "icon-192.png", tag: "taama-booking", renotify: true,
     })).catch(() => {});
   }
 }
-$("change-code-row").addEventListener("click", () => toast("Un nouveau code sera envoyé par l'équipe Taama"));
+$("change-code-row").addEventListener("click", () => toast("Un nouveau code sera envoyé par l'équipe Taama Sira"));
 $("logout-btn").addEventListener("click", logoutPartner);
 
 /* ---------------- LIVE POLLING (vraies données) ---------------- */
@@ -1412,6 +1504,182 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
+/* ---------------- TABLEAU DE BORD ---------------- */
+let statsPeriod = "semaine";
+let REVIEWS = null;
+async function fetchReviews() {
+  try {
+    const res = await fetch(`${API_BASE}/partner/reviews`, { headers: { "Authorization": `Bearer ${state.token}` } });
+    if (res.ok) REVIEWS = await res.json();
+  } catch (e) {}
+  if (state.activeTab === "stats") renderStatsTab(true);
+}
+function dayKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function renderStatsTab(skipFetch) {
+  if (!skipFetch) fetchReviews();
+  const now = new Date();
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  if (statsPeriod === "semaine") start.setDate(start.getDate() - 6);
+  if (statsPeriod === "mois") start.setDate(start.getDate() - 29);
+  const inPeriod = BOOKINGS.filter(b => new Date(b.created_at) >= start);
+  const ok = inPeriod.filter(b => statusClass(b.status) === "confirmed");
+  const waiting = inPeriod.filter(b => statusClass(b.status) === "paid").length;
+  const net = ok.reduce((s, b) => s + financeForBooking(b).net, 0);
+  const gross = ok.reduce((s, b) => s + Number(b.price_fcfa || 0), 0);
+
+  // Barres : par tranche de 4 h (aujourd'hui), par jour (semaine), par semaine (mois)
+  let buckets = [];
+  if (statsPeriod === "jour") {
+    for (let h = 0; h < 24; h += 4) buckets.push({ label: h + "h", test: d => dayKey(d) === dayKey(now) && d.getHours() >= h && d.getHours() < h + 4 });
+  } else if (statsPeriod === "semaine") {
+    const names = ["D", "L", "M", "M", "J", "V", "S"];
+    for (let i = 6; i >= 0; i--) { const d0 = new Date(now); d0.setDate(d0.getDate() - i); const k = dayKey(d0); buckets.push({ label: names[d0.getDay()], test: d => dayKey(d) === k }); }
+  } else {
+    for (let w = 3; w >= 0; w--) {
+      const to = new Date(now); to.setHours(23, 59, 59, 999); to.setDate(to.getDate() - w * 7);
+      const from = new Date(to); from.setDate(from.getDate() - 6); from.setHours(0, 0, 0, 0);
+      buckets.push({ label: "S-" + w, test: d => d >= from && d <= to });
+    }
+    buckets[buckets.length - 1].label = "Cette sem.";
+  }
+  const counted = inPeriod.filter(b => statusClass(b.status) !== "rejected");
+  buckets.forEach(bk => { bk.v = counted.filter(b => bk.test(new Date(b.created_at))).length; });
+  const max = Math.max(1, ...buckets.map(b => b.v));
+  const bars = buckets.map(bk => `<div class="bar-col"><span class="bv">${bk.v}</span><div class="bb${bk.v === max && bk.v > 0 ? " top" : ""}" style="height:${Math.round(bk.v / max * 85)}%"></div><span class="bl">${esc(bk.label)}</span></div>`).join("");
+
+  // Offres les plus réservées
+  const byOffer = {};
+  counted.forEach(b => { const k = b.title || "Offre"; byOffer[k] = (byOffer[k] || 0) + 1; });
+  const top = Object.entries(byOffer).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topMax = top.length ? top[0][1] : 1;
+  const topHTML = top.length ? top.map(([t, n]) => `<div class="top-row"><div class="tr-head"><span>${esc(t)}</span><b>${n}</b></div><div class="tr-track"><div class="tr-fill" style="width:${Math.round(n / topMax * 100)}%"></div></div></div>`).join("") : `<div style="color:#8A94A6;font-size:12.5px">Aucune réservation sur la période.</div>`;
+
+  const today = dayKey(now);
+  const scannedToday = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
+
+  let reviewsHTML = `<div style="color:#8A94A6;font-size:12.5px">Chargement des avis…</div>`;
+  if (REVIEWS) {
+    reviewsHTML = REVIEWS.count
+      ? `<div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:24px;color:var(--navy)">${esc(String(REVIEWS.avg).replace(".", ","))}</b><span style="color:#C08A3E">★</span><span style="color:#6B7690;font-size:12.5px">${REVIEWS.count} avis client${REVIEWS.count > 1 ? "s" : ""}</span></div>` +
+        REVIEWS.reviews.slice(0, 4).map(r => `<div class="review-item"><div class="ri-top"><span>${"★".repeat(r.rating)}<span style="color:#D5D9E0">${"★".repeat(5 - r.rating)}</span></span><span style="font-weight:500;color:#8A94A6;font-size:11px">${esc(formatDate(r.created_at))}</span></div>${(r.tags || []).length ? `<div class="ri-tags">${esc(r.tags.join(" · "))}</div>` : ""}${r.comment ? `<div style="margin-top:4px">${esc(r.comment)}</div>` : ""}</div>`).join("")
+      : `<div style="color:#8A94A6;font-size:12.5px">Pas encore d'avis. Les clients peuvent noter votre service après leur voyage.</div>`;
+  }
+
+  const chip = (id, label) => `<div class="filter-chip${statsPeriod === id ? " active" : ""}" data-period="${id}">${label}</div>`;
+  $("tab-stats").innerHTML = `
+    <div class="stats-wrap">
+      <div class="chip-row">${chip("jour", "Aujourd'hui")}${chip("semaine", "7 jours")}${chip("mois", "30 jours")}</div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-label">Votre revenu net</div><div class="k-value">${money(net)}</div><div class="k-sub">sur ${money(gross)} encaissés</div></div>
+        <div class="kpi"><div class="k-label">Réservations validées</div><div class="k-value">${ok.length}</div><div class="k-sub">${waiting} en attente</div></div>
+        <div class="kpi"><div class="k-label">Billets scannés aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
+        <div class="kpi"><div class="k-label">Note des clients</div><div class="k-value">${REVIEWS && REVIEWS.count ? esc(String(REVIEWS.avg).replace(".", ",")) + " / 5" : "—"}</div><div class="k-sub">${REVIEWS ? REVIEWS.count + " avis" : ""}</div></div>
+      </div>
+      <div class="stats-cols">
+        <div class="panel"><h4>Réservations ${statsPeriod === "jour" ? "d'aujourd'hui" : statsPeriod === "semaine" ? "par jour" : "par semaine"}</h4><div class="bars">${bars}</div></div>
+        <div class="panel"><h4>Offres les plus réservées</h4>${topHTML}</div>
+      </div>
+      <div class="panel"><h4>Avis des clients</h4>${reviewsHTML}</div>
+    </div>`;
+  $("tab-stats").querySelectorAll("[data-period]").forEach(el => el.addEventListener("click", () => { statsPeriod = el.dataset.period; renderStatsTab(true); }));
+}
+
+/* ---------------- EMBARQUEMENT (scan du QR code) ---------------- */
+let scanStream = null, scanTimer = null, scanBusy = false, lastScan = "";
+function updateScanCount() {
+  const today = dayKey(new Date());
+  const n = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
+  $("scan-count").textContent = n + " billet" + (n > 1 ? "s" : "") + " scanné" + (n > 1 ? "s" : "") + " aujourd'hui";
+}
+async function openScan() {
+  $("scan-result").innerHTML = "";
+  $("scan-input").value = "";
+  lastScan = "";
+  updateScanCount();
+  showScreen("screen-scan");
+  const msg = $("scan-msg");
+  if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
+    msg.textContent = "La caméra ne peut pas lire les QR codes sur ce navigateur : tapez la référence du billet ci-dessous.";
+    return;
+  }
+  try {
+    const detector = new BarcodeDetector({ formats: ["qr_code"] });
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    const video = $("scan-video");
+    video.srcObject = scanStream;
+    await video.play();
+    msg.textContent = "Placez le QR code du billet dans le cadre";
+    scanTimer = setInterval(async () => {
+      if (scanBusy || video.readyState < 2) return;
+      try {
+        const codes = await detector.detect(video);
+        const raw = codes[0] && codes[0].rawValue;
+        if (raw && raw !== lastScan) { lastScan = raw; checkTicket(raw, false); }
+      } catch (e) {}
+    }, 350);
+  } catch (e) {
+    msg.textContent = "Caméra non autorisée : tapez la référence du billet ci-dessous.";
+  }
+}
+function closeScan() {
+  if (scanTimer) clearInterval(scanTimer);
+  scanTimer = null;
+  if (scanStream) scanStream.getTracks().forEach(t => t.stop());
+  scanStream = null;
+  showScreen("screen-main");
+  if (state.activeTab === "bookings") renderBookingsTab();
+}
+async function checkTicket(code, confirm) {
+  scanBusy = true;
+  const box = $("scan-result");
+  if (!confirm) box.innerHTML = `<div class="scan-result">Vérification de ${esc(code)}…</div>`;
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ code, confirm }),
+    });
+    if (res.status === 401) { closeScan(); logoutPartner(); return; }
+    const data = await res.json().catch(() => ({}));
+    const b = data.booking;
+    if (b && data.result === "boarded") {
+      const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+      if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], boarded_at: b.boarded_at };
+      updateScanCount();
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    const look = {
+      valid:   { c: "#2E7D32", i: "✓", t: "Billet valide" },
+      boarded: { c: "#2E7D32", i: "✓", t: "Billet scanné — bon voyage !" },
+      already: { c: "#C77700", i: "!", t: "Billet déjà scanné" },
+      not_confirmed: { c: "#C77700", i: "!", t: data.error || "Réservation non validée" },
+      unknown: { c: "#B33A3A", i: "✕", t: data.error || "Billet inconnu" },
+      invalid: { c: "#B33A3A", i: "✕", t: data.error || "Code illisible" },
+    }[data.result] || { c: "#B33A3A", i: "✕", t: data.error || "Erreur, réessayez" };
+    box.innerHTML = `
+      <div class="scan-result">
+        <div class="sr-title" style="color:${look.c}"><span class="sr-dot" style="background:${look.c}">${look.i}</span>${esc(look.t)}</div>
+        ${b ? `<div class="sr-grid">
+          <div><span>Référence</span>${esc(b.reference)}</div>
+          <div><span>Client</span>${esc(b.passenger_name || "—")}</div>
+          <div><span>Offre</span>${esc(b.title || "—")}</div>
+          <div><span>${b.boarded_at ? "Scanné" : "Payé"}</span>${esc(b.boarded_at ? formatDate(b.boarded_at) : money(b.price_fcfa))}</div>
+        </div>` : ""}
+        ${data.result === "valid" ? `<button class="sr-btn" id="sr-board" style="background:#2E7D32;color:#fff">Valider l'embarquement</button>` : ""}
+        <button class="sr-btn" id="sr-next" style="background:#EEF0F3;color:var(--navy)">Billet suivant</button>
+      </div>`;
+    if ($("sr-board")) $("sr-board").addEventListener("click", () => checkTicket(b.reference, true));
+    $("sr-next").addEventListener("click", () => { box.innerHTML = ""; lastScan = ""; $("scan-input").value = ""; });
+  } catch (e) {
+    box.innerHTML = `<div class="scan-result" style="color:#B33A3A">Pas de connexion. Réessayez.</div>`;
+  } finally {
+    scanBusy = false;
+  }
+}
+$("scan-back").addEventListener("click", closeScan);
+$("scan-check").addEventListener("click", () => { const v = $("scan-input").value.trim(); if (v) checkTicket(v, false); });
+$("scan-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { const v = e.target.value.trim(); if (v) checkTicket(v, false); } });
+
 /* ---------------- INIT ---------------- */
 (function init() {
   renderSectorGrid();
@@ -1431,7 +1699,7 @@ if ("serviceWorker" in navigator) {
 </script>
 <script>
 document.getElementById("back-to-choice").addEventListener("click", function () {
-  try { localStorage.removeItem("taama_role"); } catch (e) {} // l'app Taama réaffichera « Quel est votre profil ? »
+  try { localStorage.removeItem("taama_role"); } catch (e) {} // l'app Taama Sira réaffichera « Quel est votre profil ? »
 });
 
 </script>

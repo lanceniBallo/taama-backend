@@ -1,7 +1,7 @@
 // Taama — service worker
 // Permet l'installation sur téléphone/ordinateur et garde l'écran de l'app en cache.
 // Les données (réservations, offres…) viennent toujours du serveur, jamais du cache.
-const CACHE = "taama-client-v3";
+const CACHE = "taama-client-v4";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -30,7 +30,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (_) {}
-  const title = data.title || "Taama — Mise à jour de votre réservation";
+  const title = data.title || "Taama Sira — Mise à jour de votre réservation";
   e.waitUntil(self.registration.showNotification(title, {
     body: data.body || "Ouvrez l'application pour voir le détail.",
     icon: "/app/icon-192.png",
