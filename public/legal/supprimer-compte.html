@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supprimer mon compte — Taama Sira</title>
+<link rel="icon" href="/legal/icon-192.png">
+<style>
+  :root { --navy:#0F1B33; --gold:#C08A3E; --text:#1B2A4A; --muted:#55627A; --line:#E6E0D4; --bg:#FAF7F1; --red:#B3261E; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background:var(--navy); color:#fff; padding:28px 20px; }
+  .wrap { max-width:640px; margin:0 auto; }
+  header .brand { display:flex; align-items:center; gap:12px; }
+  header img { width:44px; height:44px; border-radius:10px; background:#fff; }
+  header b { font-family:Georgia, serif; font-size:24px; }
+  header b span { color:var(--gold); }
+  header h1 { font-size:26px; line-height:1.2; margin:18px 0 0; }
+  main { padding:8px 20px 48px; }
+  h2 { font-size:18px; margin:26px 0 8px; }
+  ul, ol { padding-left:22px; } li { margin:4px 0; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:18px; }
+  .btn { display:block; width:100%; border:0; border-radius:12px; padding:14px; font:600 16px/1 inherit; font-family:inherit; cursor:pointer; text-align:center; text-decoration:none; }
+  .danger { background:var(--red); color:#fff; }
+  .ghost { background:#F1ECE2; color:var(--text); margin-top:10px; }
+  .msg { margin-top:12px; font-size:15px; }
+  .ok { color:#1E6B3A; } .err { color:var(--red); }
+  a { color:#9A5B12; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><img src="/legal/icon-192.png" alt=""><b>Taama Sira<span>.</span></b></div>
+  <h1>Supprimer mon compte</h1>
+</div></header>
+<main class="wrap">
+
+<p>Vous pouvez supprimer votre compte Taama Sira à tout moment, gratuitement.</p>
+
+<h2>Ce qui est supprimé</h2>
+<ul>
+  <li>Votre nom, prénom(s) et numéro de téléphone.</li>
+  <li>Les coordonnées et le numéro de pièce d'identité saisis dans vos réservations.</li>
+  <li>Le texte de vos avis (la note reste, sans votre nom).</li>
+  <li>Les appareils enregistrés pour les notifications.</li>
+</ul>
+<h2>Ce qui est conservé</h2>
+<p>Le montant et la référence de vos réservations passées, sans vos informations personnelles, pour la comptabilité de nos partenaires.</p>
+<p><b>Attention :</b> la suppression est définitive. Vos réservations n'apparaîtront plus dans l'application. Si vous avez un voyage à venir, gardez votre reçu (capture d'écran) avant de supprimer.</p>
+
+<!-- Connecté dans l'application sur ce téléphone -->
+<div class="card" id="logged" hidden>
+  <p style="margin-top:0">Compte connecté : <b id="who"></b></p>
+  <button class="btn danger" id="del">Supprimer définitivement mon compte</button>
+  <a class="btn ghost" href="/app/">Annuler et revenir à l'application</a>
+  <div class="msg" id="msg" role="status"></div>
+</div>
+
+<!-- Pas connecté -->
+<div class="card" id="guest">
+  <h2 style="margin-top:0">Comment faire</h2>
+  <ol>
+    <li>Ouvrez l'application Taama Sira et connectez-vous.</li>
+    <li>Sur la page d'accueil, descendez en bas et touchez <b>« Supprimer mon compte »</b>.</li>
+    <li>Confirmez. Le compte est supprimé immédiatement.</li>
+  </ol>
+  <p>Vous n'avez plus accès à l'application ? Écrivez-nous sur WhatsApp au <a href="https://wa.me/22374537186">+223 74 53 71 86</a> depuis le numéro de votre compte, avec le message « Supprimer mon compte Taama Sira ». La suppression est faite sous 7 jours.</p>
+  <a class="btn ghost" href="/app/">Ouvrir l'application</a>
+</div>
+
+<p style="margin-top:28px;font-size:14px;color:var(--muted)">Voir aussi la <a href="/confidentialite">politique de confidentialité</a>.</p>
+</main>
+<script>
+(function () {
+  var token = null, user = null;
+  try { token = localStorage.getItem("taama_client_token"); user = JSON.parse(localStorage.getItem("taama_client_user") || "null"); } catch (e) {}
+  if (!token || String(token).indexOf("local-") === 0) return;
+  document.getElementById("guest").hidden = true;
+  document.getElementById("logged").hidden = false;
+  document.getElementById("who").textContent = user ? ((user.full_name || "") + (user.phone ? " · " + user.phone : "")) : "votre compte";
+  var btn = document.getElementById("del"), msg = document.getElementById("msg");
+  btn.addEventListener("click", function () {
+    if (!window.confirm("Supprimer définitivement votre compte Taama Sira ?")) return;
+    btn.disabled = true; btn.textContent = "Suppression…"; msg.textContent = ""; msg.className = "msg";
+    fetch("/auth/me", { method: "DELETE", headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.d.error || "La suppression a échoué.");
+        try { ["taama_client_token", "taama_client_user", "taama_role"].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+        btn.hidden = true;
+        msg.className = "msg ok";
+        msg.textContent = "Votre compte a été supprimé. Merci d'avoir utilisé Taama Sira.";
+      })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = "Supprimer définitivement mon compte";
+        msg.className = "msg err"; msg.textContent = e.message + " Réessayez ou contactez-nous sur WhatsApp.";
+      });
+  });
+})();
+</script>
+</body>
+</html>

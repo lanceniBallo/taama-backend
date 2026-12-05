@@ -46,11 +46,29 @@ app.use('/app',express.static(path.join(__dirname,'..','public','app'),{
   }
 }));
 
+// Pages exigées par Google Play : confidentialité et suppression de compte
+const legalDir=path.join(__dirname,'..','public','legal');
+app.use('/legal',express.static(legalDir));
+app.get('/confidentialite',(req,res)=>res.sendFile(path.join(legalDir,'confidentialite.html')));
+app.get('/supprimer-compte',(req,res)=>res.sendFile(path.join(legalDir,'supprimer-compte.html')));
+
+// Lien entre l'application Android (Play Store) et ce site.
+// Sur Railway, ajouter les variables :
+//   ANDROID_PACKAGE_NAME = com.taamasira.app
+//   ANDROID_SHA256       = empreinte(s) SHA-256 donnée(s) par Google Play (séparées par des virgules)
+app.get('/.well-known/assetlinks.json',(req,res)=>{
+  const pkg=(process.env.ANDROID_PACKAGE_NAME||'').trim();
+  const prints=(process.env.ANDROID_SHA256||'').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  if(!pkg||prints.length===0)return res.json([]);
+  res.json([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:pkg,sha256_cert_fingerprints:prints}}]);
+});
+
 app.get('/health',(req,res)=>res.json({status:'ok',service:'taama-api'}));
 app.use('/auth',authRoutes);
 app.use('/listings',listingsRoutes);
 app.use('/bookings',bookingsRoutes);
 app.use('/auth',partnerAuthRoutes);
+app.use('/auth',require('./routes/account')); // DELETE /auth/me : suppression du compte client
 app.use('/admin', adminBookingsRoutes);
 app.use('/partner',partnerBookingsRoutes);
 app.use('/partner', partnerListingsRoutes);
@@ -66,4 +84,8 @@ app.use('/partner',partnerWithdrawalsRoutes);
 app.use((err,req,res,next)=>{console.error('Unhandled error:',err.message);if(res.headersSent)return next(err);return res.status(500).json({error:'Erreur serveur'});});
 
 const port=process.env.PORT||4000;
-app.listen(port,()=>console.log(`Taama API démarrée sur le port ${port}`));
+app.listen(port,()=>{
+  console.log(`Taama API démarrée sur le port ${port}`);
+  // Avis clients et embarquement : tables créées au besoin
+  require('./utils/features').ensureFeatureTables().catch((e)=>console.error('features:',e.message));
+});

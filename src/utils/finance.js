@@ -2,17 +2,17 @@ const pool = require('../db');
 
 // Taux par défaut (utilisés tant que l'admin n'a rien changé, ou si la base ne répond pas)
 const COMMISSION_RATES = Object.freeze({
-  hotel: 12,
-  ticket: 8,
-  bus: 8,
+  hotel: 5,
+  ticket: 5,
+  bus: 5,
   flight: 5,
   airline: 5,
-  vehicle: 10,
-  car_rental: 10,
-  insurance: 15,
-  apartment: 10,
-  real_estate: 10,
-  taxi: 10,
+  vehicle: 5,
+  car_rental: 5,
+  insurance: 5,
+  apartment: 5,
+  real_estate: 5,
+  taxi: 5,
 });
 
 // Un seul taux par service : les types synonymes partagent le même réglage
@@ -24,7 +24,7 @@ function canonicalType(type) {
 
 function getCommissionRate(type) {
   const t = String(type || '').toLowerCase();
-  return Number(COMMISSION_RATES[t] ?? COMMISSION_RATES[canonicalType(t)] ?? 10);
+  return Number(COMMISSION_RATES[t] ?? COMMISSION_RATES[canonicalType(t)] ?? 5);
 }
 
 // Taux réglé par l'admin (écran Paramètres), avec petit cache d'une minute

@@ -5,6 +5,7 @@ const pool = require('../db');
 const { splitAmount, getLiveCommissionRate } = require('../utils/finance');
 const { requireEnv, safeEqual } = require('../middleware/security');
 const { notifyPartner } = require('../utils/push');
+const { ensureFeatureTables } = require('../utils/features');
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ function requireAuth(req,res,next){
 function makeReference(){ return 'TM-' + crypto.randomBytes(5).toString('hex').toUpperCase(); }
 
 router.get('/', requireAuth, async(req,res)=>{
-  try{ const {rows}=await pool.query(`SELECT b.*,l.title,l.subtitle,l.icon,l.accent_color,l.type AS listing_type,l.metadata AS listing_metadata,p.name AS partner_name FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN partners p ON p.id=l.partner_id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.userId]); return res.json(rows); }
+  try{ await ensureFeatureTables(); const {rows}=await pool.query(`SELECT b.*,l.title,l.subtitle,l.icon,l.accent_color,l.type AS listing_type,l.metadata AS listing_metadata,p.name AS partner_name,(SELECT r.rating FROM reviews r WHERE r.booking_id=b.id) AS my_rating FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN partners p ON p.id=l.partner_id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.userId]); return res.json(rows); }
   catch(err){console.error(err.message);return res.status(500).json({error:'Erreur serveur'});}
 });
 
@@ -45,6 +46,25 @@ router.post('/', requireAuth, async(req,res)=>{
       return res.status(201).json(inserted.rows[0]);
     }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
   }catch(err){console.error('create booking:',err.message);return res.status(500).json({error:'Erreur serveur'});}
+});
+
+// Avis du client après une réservation validée (une seule fois par réservation)
+const REVIEW_TAGS=['Ponctuel','Propre','Confortable','Chauffeur prudent','Climatisation','Personnel aimable','Bon accueil','Bon rapport qualité-prix'];
+router.post('/:id/review', requireAuth, async(req,res)=>{
+  const rating=Number(req.body?.rating);
+  if(!Number.isInteger(rating)||rating<1||rating>5)return res.status(400).json({error:'Note entre 1 et 5 requise'});
+  const tags=Array.isArray(req.body?.tags)?req.body.tags.filter(t=>REVIEW_TAGS.includes(t)).slice(0,8):[];
+  const comment=String(req.body?.comment||'').trim().slice(0,600)||null;
+  try{
+    await ensureFeatureTables();
+    const {rows}=await pool.query(`SELECT b.id,b.status,b.listing_id,l.partner_id FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=$1 AND b.user_id=$2`,[req.params.id,req.user.userId]);
+    const b=rows[0];
+    if(!b)return res.status(404).json({error:'Réservation introuvable'});
+    if(b.status!=='Confirmé')return res.status(409).json({error:'Vous pourrez donner votre avis une fois la réservation validée'});
+    const ins=await pool.query(`INSERT INTO reviews (booking_id,user_id,partner_id,listing_id,rating,tags,comment) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (booking_id) DO NOTHING RETURNING *`,[b.id,req.user.userId,b.partner_id,b.listing_id,rating,tags,comment]);
+    if(!ins.rows[0])return res.status(409).json({error:'Vous avez déjà donné votre avis pour cette réservation'});
+    return res.status(201).json(ins.rows[0]);
+  }catch(err){console.error('review:',err.message);return res.status(500).json({error:'Erreur serveur'});}
 });
 
 router.patch('/:id/confirm', async(req,res)=>{

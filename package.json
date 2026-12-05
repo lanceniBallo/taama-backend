@@ -1,7 +1,7 @@
 {
   "name": "taama-backend",
   "version": "0.1.0",
-  "description": "API backend pour l'application Taama",
+  "description": "API backend pour l'application Taama Sira",
   "main": "src/index.js",
   "type": "commonjs",
   "scripts": {

@@ -1,6 +1,6 @@
 {
-  "name": "Taama — Voyage, Hôtel, Assurance",
-  "short_name": "Taama",
+  "name": "Taama Sira — Voyage, Hôtel, Assurance",
+  "short_name": "Taama Sira",
   "description": "Réservez bus, vols, hôtels, véhicules, taxis et assurances au Mali.",
   "start_url": "/app/",
   "scope": "/",

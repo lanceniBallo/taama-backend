@@ -1,6 +1,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
+const { ensureFeatureTables } = require('../utils/features');
 const requireAdmin = require('../middleware/requireAdmin');
 const requirePartner = require('../middleware/requirePartner');
 
@@ -41,11 +42,14 @@ router.get('/', async (req, res) => {
     if (type && !TYPES.has(type) && !TYPE_ALIASES[type]) return res.status(400).json({ error: 'Type d’offre invalide' });
     const types = type ? (TYPE_ALIASES[type] || [type]) : null;
     const q = types
-      ? { text: `SELECT l.*, p.name AS partner_name FROM listings l JOIN partners p ON p.id = l.partner_id
+      ? { text: `SELECT l.*, p.name AS partner_name, rv.rating_avg, COALESCE(rv.rating_count, 0) AS rating_count FROM listings l JOIN partners p ON p.id = l.partner_id
+                 LEFT JOIN (SELECT partner_id, ROUND(AVG(rating)::numeric, 1) AS rating_avg, COUNT(*)::int AS rating_count FROM reviews GROUP BY partner_id) rv ON rv.partner_id = p.id
                  WHERE ${LISTED} AND (p.type = ANY($2) OR (NOT (p.type = ANY($3)) AND l.type = ANY($1)))
                  ORDER BY l.created_at DESC`,
           values: [types, PARTNER_SECTORS[type] || types, Object.keys(PARTNER_SECTORS)] }
-      : { text: `SELECT l.*, p.name AS partner_name FROM listings l JOIN partners p ON p.id = l.partner_id WHERE ${LISTED} ORDER BY l.created_at DESC`, values: [] };
+      : { text: `SELECT l.*, p.name AS partner_name, rv.rating_avg, COALESCE(rv.rating_count, 0) AS rating_count FROM listings l JOIN partners p ON p.id = l.partner_id
+                 LEFT JOIN (SELECT partner_id, ROUND(AVG(rating)::numeric, 1) AS rating_avg, COUNT(*)::int AS rating_count FROM reviews GROUP BY partner_id) rv ON rv.partner_id = p.id WHERE ${LISTED} ORDER BY l.created_at DESC`, values: [] };
+    await ensureFeatureTables();
     return res.json((await pool.query(q)).rows);
   } catch (err) { console.error(err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
 });
