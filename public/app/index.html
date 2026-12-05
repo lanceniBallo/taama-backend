@@ -129,6 +129,9 @@
   };
 
   var role = null, hasClient = false;
+  // Lien partagé « /app/?client » : ouvre toujours l'application client,
+  // même sur un appareil qui avait choisi « Professionnel » auparavant.
+  if (/[?&]client\b/.test(location.search)) { try { localStorage.setItem("taama_role", "client"); } catch (e) {} }
   try { role = localStorage.getItem("taama_role"); hasClient = !!localStorage.getItem("taama_client_token"); } catch (e) {}
   if (role === "partner") { location.replace("/partenaire/"); return; }
   if (role === "client" || hasClient) return;
