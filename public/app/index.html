@@ -35,6 +35,14 @@
     100% { box-shadow: 0 0 0 0 rgba(192,138,62,0); }
   }
   .taxi-pulse-marker { animation: taxiPulse 1.8s infinite; }
+  .ts-radar { position: relative; width: 220px; height: 220px; border-radius: 50%; pointer-events: none; }
+  .ts-radar .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(232,205,122,.8); animation: tsRadarRing 2.4s ease-out infinite; }
+  .ts-radar .ring.r2 { animation-delay: .8s; } .ts-radar .ring.r3 { animation-delay: 1.6s; }
+  .ts-radar .sweep { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(232,205,122,0) 0deg, rgba(232,205,122,0) 270deg, rgba(232,205,122,.45) 360deg); animation: tsRadarSweep 2s linear infinite; }
+  .ts-radar .disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(192,138,62,.18) 0%, rgba(192,138,62,.05) 60%, rgba(192,138,62,0) 70%); border: 1px solid rgba(232,205,122,.25); }
+  .ts-radar .dot { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #C08A3E; border: 3px solid #fff; box-shadow: 0 0 12px rgba(232,205,122,.9); }
+  @keyframes tsRadarRing { 0% { transform: scale(.15); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+  @keyframes tsRadarSweep { to { transform: rotate(360deg); } }
   .ts-dark-tiles { filter: invert(1) hue-rotate(200deg) brightness(.92) contrast(.9) saturate(.6); }
   @keyframes taxiDrive {
     0% { transform: translate(0, 0); }
@@ -1722,15 +1730,21 @@ function RealMap({ pickupPos, destPos, vehicleEmoji, showVehicle, moving }) {
       const g = L.layerGroup().addTo(map.current);
       layer.current = g;
       const me = pickupPos || BAMAKO;
-      L.marker(me, { icon: L.divIcon({ className: "", html: '<div class="taxi-pulse-marker" style="width:16px;height:16px;border-radius:50%;background:#C08A3E;border:3px solid #fff"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(g);
-      if (destPos) {
+      if (moving) {
+        // Recherche en cours : radar qui balaie autour du client
+        L.marker(me, { interactive: false, icon: L.divIcon({ className: "", html: '<div class="ts-radar"><div class="disc"></div><div class="sweep"></div><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="dot"></div></div>', iconSize: [220, 220], iconAnchor: [110, 110] }) }).addTo(g);
+        map.current.setView(me, 15);
+      } else {
+        L.marker(me, { icon: L.divIcon({ className: "", html: '<div class="taxi-pulse-marker" style="width:16px;height:16px;border-radius:50%;background:#C08A3E;border:3px solid #fff"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(g);
+      }
+      if (destPos && !moving) {
         L.marker(destPos, { icon: L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px">📍</div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(g);
         L.polyline([me, destPos], { color: "#E8CD7A", weight: 4, opacity: 0.85, dashArray: "8 8" }).addTo(g);
         map.current.fitBounds(L.latLngBounds([me, destPos]), { padding: [36, 36], maxZoom: 16 });
-      } else {
+      } else if (!moving) {
         map.current.setView(me, 15);
       }
-      if (showVehicle) {
+      if (showVehicle && !moving) {
         const near = [me[0] - 0.0035, me[1] - 0.004];
         L.marker(near, { icon: L.divIcon({ className: "", html: '<div class="' + (moving ? "taxi-drive-icon" : "") + '" style="font-size:24px;line-height:24px">' + vehicleEmoji + "</div>", iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(g);
       }
@@ -1789,7 +1803,7 @@ function Taxi({ back, onBook }) {
     let done = false;
     const started = Date.now();
     loadTaxiListings().finally(() => {
-      const wait = Math.max(0, 2200 - (Date.now() - started));
+      const wait = Math.max(0, 4000 - (Date.now() - started)); // le radar tourne au moins 4 s
       setTimeout(() => { if (!done) setSearching(false); }, wait);
     });
     return () => { done = true; };
