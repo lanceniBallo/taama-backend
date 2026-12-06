@@ -551,19 +551,21 @@ function Login({ onLoggedIn }) {
     return () => { stop = true; clearInterval(tick); clearTimeout(timer); };
   }, [step, wa, waState]);
 
-  const startWhatsApp = async () => {
+  const startWhatsApp = async (via) => {
+    via = via === "sms" ? "sms" : "whatsapp";
     setError(null);
     if (!canSubmit) { setError("Merci de remplir le nom, le(s) prénom(s) et le numéro de téléphone."); return; }
     setLoading(true);
     try {
-      const data = await apiCall("/auth/wa-start", { method: "POST", body: JSON.stringify({ phone: cleanPhone, nom: nom.trim(), prenoms: prenoms.trim() }) });
-      setWa(data); setSentTo(data.phone || cleanPhone); setWaState("ready"); setWaLeft(60); setStep("wa");
+      const data = await apiCall("/auth/wa-start", { method: "POST", body: JSON.stringify({ phone: cleanPhone, nom: nom.trim(), prenoms: prenoms.trim(), via }) });
+      setWa({ ...data, via }); setSentTo(data.phone || cleanPhone); setWaState("ready"); setWaLeft(60); setStep("wa");
     } catch (e) {
       setError(e.message || "L'activation n'a pas pu démarrer. Réessayez.");
     } finally { setLoading(false); }
   };
   const openWhatsApp = () => {
-    if (wa && wa.wa_link) window.open(wa.wa_link, "_blank");
+    const link = wa && (wa.via === "sms" ? wa.sms_link : wa.wa_link);
+    if (link) { if (wa.via === "sms") window.location.href = link; else window.open(link, "_blank"); }
     setWaLeft(60); setWaState("waiting");
   };
 
@@ -633,9 +635,9 @@ function Login({ onLoggedIn }) {
         style={{ color: "#FFFFFF", fontSize: 26, lineHeight: 1, background: "none", border: "none", padding: "6px 4px", cursor: "pointer" }}
       >←</button>
       <div className="mb-8">
-        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? "Activation WhatsApp" : "Connexion"}</div>
+        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? (wa && wa.via === "sms" ? "Activation par SMS" : "Activation WhatsApp") : "Connexion"}</div>
         <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
-          {step === "wa" ? <>Envoyez le code ci-dessous depuis le WhatsApp du <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
+          {step === "wa" ? <>Envoyez le code ci-dessous {wa && wa.via === "sms" ? "par SMS depuis le téléphone" : "depuis le WhatsApp"} du <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
         </div>
       </div>
 
@@ -658,27 +660,37 @@ function Login({ onLoggedIn }) {
               </div>
               <div className="text-sm text-white">{waLeft > 0 ? "Activation en cours…" : "Toujours en attente du message…"}</div>
               <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
-                {waLeft > 0 ? "Votre compte s'active tout seul dès que Taama Sira reçoit votre message." : "Vérifiez dans WhatsApp que le message est bien parti (bouton Envoyer), puis revenez ici."}
+                {waLeft > 0 ? "Votre compte s'active tout seul dès que Taama Sira reçoit votre message." : `Vérifiez dans ${wa.via === "sms" ? "Messages" : "WhatsApp"} que le message est bien parti (bouton Envoyer), puis revenez ici.`}
               </div>
-              <button onClick={openWhatsApp} className="text-xs underline mt-1" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Rouvrir WhatsApp</button>
+              <button onClick={openWhatsApp} className="text-xs underline mt-1" style={{ color: "#E8CD7A", background: "none", border: "none" }}>{wa.via === "sms" ? "Rouvrir Messages" : "Rouvrir WhatsApp"}</button>
             </div>
           ) : waState === "mismatch" ? (
             <div className="w-full text-xs rounded-xl p-3" style={{ background: "#A63D2F33", color: "#FFFFFF" }}>
-              Le message est arrivé depuis un autre numéro{waFrom ? " (" + waFrom + ")" : ""}. Envoyez-le depuis le WhatsApp du <b>{sentTo}</b>, ou corrigez le numéro.
-              <button onClick={startWhatsApp} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Recommencer</button>
+              Le message est arrivé depuis un autre numéro{waFrom ? " (" + waFrom + ")" : ""}. Envoyez-le depuis {wa.via === "sms" ? "le téléphone" : "le WhatsApp"} du <b>{sentTo}</b>, ou corrigez le numéro.
+              <button onClick={() => startWhatsApp(wa.via)} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Recommencer</button>
             </div>
           ) : waState === "expired" ? (
             <div className="w-full text-xs rounded-xl p-3" style={{ background: "#FFFFFF14", color: "#FFFFFF" }}>
               Ce code a expiré.
-              <button onClick={startWhatsApp} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Obtenir un nouveau code</button>
+              <button onClick={() => startWhatsApp(wa.via)} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Obtenir un nouveau code</button>
             </div>
           ) : (
             <>
-              <button onClick={openWhatsApp} className="w-full rounded-xl py-3" style={{ background: "#1F8A4C" }}>
-                <span className="text-white text-sm font-medium">💬 Ouvrir WhatsApp et envoyer</span>
+              <button onClick={openWhatsApp} className="w-full rounded-xl py-3" style={{ background: wa.via === "sms" ? "#1B2A4A" : "#1F8A4C", border: wa.via === "sms" ? "1px solid #FFFFFF33" : "none" }}>
+                <span className="text-white text-sm font-medium">{wa.via === "sms" ? "✉️ Ouvrir Messages et envoyer" : "💬 Ouvrir WhatsApp et envoyer"}</span>
               </button>
-              <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>Le message est déjà écrit : appuyez simplement sur Envoyer dans WhatsApp, puis revenez ici.</div>
+              <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
+                {wa.via === "sms"
+                  ? <>Le SMS est déjà écrit{wa.sms_number ? <> pour le <b>{wa.sms_number}</b></> : null} : appuyez sur Envoyer, puis revenez ici. C'est un SMS normal, facturé par votre opérateur.</>
+                  : "Le message est déjà écrit : appuyez simplement sur Envoyer dans WhatsApp, puis revenez ici."}
+              </div>
             </>
+          )}
+          {wa.via !== "sms" && channels.includes("sms_send") && (
+            <button onClick={() => startWhatsApp("sms")} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>Pas de WhatsApp ? Activer par SMS</button>
+          )}
+          {wa.via === "sms" && channels.includes("wa_send") && (
+            <button onClick={() => startWhatsApp("whatsapp")} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>Activer plutôt avec WhatsApp (gratuit)</button>
           )}
           {channels.includes("sms") && (
             <button onClick={() => { setStep("form"); sendCode("sms"); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>
@@ -700,13 +712,18 @@ function Login({ onLoggedIn }) {
             <>
               {channels.length > 1 && <div className="text-xs mt-2" style={{ color: "#FFFFFFcc" }}>{channels.includes("wa_send") ? "Activer mon compte :" : "Recevoir mon code par :"}</div>}
               {channels.includes("wa_send") && (
-                <button onClick={startWhatsApp} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
-                  <span className="text-white text-sm font-medium">{loading ? "Préparation…" : <>💬 Activer avec WhatsApp{smsFee > 0 && channels.includes("sms") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
+                <button onClick={() => startWhatsApp("whatsapp")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
+                  <span className="text-white text-sm font-medium">{loading ? "Préparation…" : <>💬 Activer avec WhatsApp{(smsFee > 0 && channels.includes("sms")) || channels.includes("sms_send") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
                 </button>
               )}
               {channels.includes("whatsapp") && (
                 <button onClick={() => sendCode("whatsapp")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
                   <span className="text-white text-sm font-medium">{loading && channel === "whatsapp" ? "Envoi du code…" : <>💬 WhatsApp{smsFee > 0 && channels.includes("sms") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
+                </button>
+              )}
+              {channels.includes("sms_send") && (
+                <button onClick={() => startWhatsApp("sms")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
+                  <span className="text-white text-sm font-medium">✉️ Activer par SMS<span className="opacity-80"> · prix d'un SMS</span></span>
                 </button>
               )}
               {channels.includes("sms") && (

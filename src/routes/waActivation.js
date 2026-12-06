@@ -3,10 +3,16 @@
 // est celui que le client a saisi, le compte s'active tout seul. Gratuit pour Taama Sira
 // (message envoyé par le client), et impossible de s'inscrire avec le numéro de quelqu'un d'autre.
 //
-//   POST /auth/wa-start  { phone, nom, prenoms } -> { sid, code, wa_link, expires_in }
+// Même principe par SMS : le client envoie le code par SMS au numéro de Taama Sira. Son opérateur
+// lui facture un SMS normal (prix fixé par Orange / Moov / Telecel), Taama Sira ne paie rien.
+// Les SMS arrivent sur un téléphone Android avec la puce de Taama Sira et l'appli « SMS Gateway for Android »
+// (sms-gate.app), qui les transmet au serveur (webhook signé).
+//
+//   POST /auth/wa-start  { phone, nom, prenoms, via: 'whatsapp'|'sms' } -> { sid, code, wa_link|sms_link, expires_in }
 //   GET  /auth/wa-status?sid=...                 -> { status: pending|verified|mismatch|expired, token?, user? }
 //   GET  /webhooks/whatsapp                      -> vérification du webhook par Meta
 //   POST /webhooks/whatsapp                      -> messages reçus sur le WhatsApp de Taama Sira
+//   POST /webhooks/sms                           -> SMS reçus sur la puce de Taama Sira (SMS Gateway for Android)
 const express = require('express');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
@@ -33,6 +39,7 @@ function ensure() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         expires_at TIMESTAMPTZ NOT NULL,
         verified_at TIMESTAMPTZ)`);
+      await pool.query(`ALTER TABLE wa_activations ADD COLUMN IF NOT EXISTS via VARCHAR(10) NOT NULL DEFAULT 'whatsapp'`);
       await pool.query(`CREATE INDEX IF NOT EXISTS wa_activations_code ON wa_activations (code) WHERE status = 'pending'`);
     })().catch((e) => { ready = null; throw e; });
   }
@@ -48,12 +55,16 @@ function normalizePhone(raw) {
 }
 const signUserToken = (u) => jwt.sign({ userId: u.id, phone: u.phone, role: 'user' }, process.env.JWT_SECRET, { expiresIn: '365d' });
 const isProd = () => process.env.NODE_ENV === 'production';
-const available = () => whatsapp.isReceiveConfigured() || !isProd();
+// SMS reçus : numéro de la puce Taama Sira + clé de signature de l'appli SMS Gateway
+const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && process.env.SMS_GATEWAY_SIGNING_KEY);
+const smsNumber = () => String(process.env.SMS_GATEWAY_NUMBER || '').replace(/\D/g, '');
+const available = (via) => (via === 'sms' ? smsReceiveConfigured() : whatsapp.isReceiveConfigured()) || !isProd();
 
 const auth = express.Router();
 
 auth.post('/wa-start', startLimit, async (req, res) => {
-  if (!available()) return res.status(503).json({ error: "L'activation par WhatsApp n'est pas encore en service" });
+  const via = req.body?.via === 'sms' ? 'sms' : 'whatsapp';
+  if (!available(via)) return res.status(503).json({ error: via === 'sms' ? "L'activation par SMS n'est pas encore en service" : "L'activation par WhatsApp n'est pas encore en service" });
   const phone = normalizePhone(req.body?.phone);
   if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide' });
   const nom = String(req.body?.nom || '').trim().slice(0, 70), prenoms = String(req.body?.prenoms || '').trim().slice(0, 70);
@@ -68,11 +79,16 @@ auth.post('/wa-start', startLimit, async (req, res) => {
       if (!clash.rows[0]) break;
     }
     const sid = crypto.randomUUID();
-    await pool.query(`INSERT INTO wa_activations (sid, phone, full_name, code, expires_at) VALUES ($1,$2,$3,$4, now() + interval '${TTL_MIN} minutes')`,
-      [sid, phone, `${prenoms} ${nom}`, code]);
+    await pool.query(`INSERT INTO wa_activations (sid, phone, full_name, code, expires_at, via) VALUES ($1,$2,$3,$4, now() + interval '${TTL_MIN} minutes', $5)`,
+      [sid, phone, `${prenoms} ${nom}`, code, via]);
     const text = `Activation Taama Sira : ${code}`;
+    if (via === 'sms') {
+      const num = smsNumber();
+      // « sms:numéro?&body=… » ouvre l'appli Messages avec le texte déjà écrit (Android et iPhone)
+      return res.json({ sid, code, phone, via, expires_in: TTL_MIN * 60, sms_number: num ? '+' + num : null, sms_link: num ? `sms:+${num}?&body=${encodeURIComponent(text)}` : null, text });
+    }
     const num = whatsapp.businessNumber();
-    return res.json({ sid, code, phone, expires_in: TTL_MIN * 60, wa_link: num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : null, text });
+    return res.json({ sid, code, phone, via, expires_in: TTL_MIN * 60, wa_link: num ? `https://wa.me/${num}?text=${encodeURIComponent(text)}` : null, text });
   } catch (err) { console.error('wa-start:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
@@ -89,11 +105,12 @@ auth.get('/wa-status', async (req, res) => {
     // Vérifié : on crée (ou retrouve) le compte et on le connecte. La session ne sert qu'une fois.
     const used = await pool.query(`UPDATE wa_activations SET status = 'used' WHERE sid = $1 AND status = 'verified' RETURNING sid`, [sid]);
     if (!used.rows[0]) return res.json({ status: 'used' });
+    const channel = a.via === 'sms' ? 'sms_client' : 'whatsapp'; // aucun frais Taama : le client paie son SMS à son opérateur
     const up = await pool.query(`
-      INSERT INTO users (phone, full_name, phone_verified, activation_channel) VALUES ($1, $2, TRUE, 'whatsapp')
+      INSERT INTO users (phone, full_name, phone_verified, activation_channel) VALUES ($1, $2, TRUE, $3)
       ON CONFLICT (phone) DO UPDATE SET phone_verified = TRUE, full_name = COALESCE(EXCLUDED.full_name, users.full_name),
-        activation_channel = COALESCE(users.activation_channel, 'whatsapp')
-      RETURNING *`, [a.phone, a.full_name]);
+        activation_channel = COALESCE(users.activation_channel, EXCLUDED.activation_channel)
+      RETURNING *`, [a.phone, a.full_name, channel]);
     const u = up.rows[0];
     return res.json({ status: 'verified', token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
   } catch (err) { console.error('wa-status:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
@@ -103,22 +120,23 @@ auth.get('/wa-status', async (req, res) => {
 auth.post('/wa-dev-confirm', async (req, res) => {
   if (isProd()) return res.status(404).end();
   await ensure();
-  await handleIncoming(String(req.body?.from || ''), String(req.body?.text || ''));
+  await handleIncoming(String(req.body?.from || ''), String(req.body?.text || ''), req.body?.via === 'sms' ? 'sms' : 'whatsapp');
   res.json({ ok: true });
 });
 
-async function handleIncoming(fromDigits, text) {
+async function handleIncoming(fromRaw, text, via = 'whatsapp') {
   const m = String(text).match(/\b(\d{6})\b/);
-  if (!m || !fromDigits) return;
-  const from = '+' + String(fromDigits).replace(/\D/g, '');
-  const a = (await pool.query(`SELECT * FROM wa_activations WHERE code = $1 AND status IN ('pending','mismatch') AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [m[1]])).rows[0];
+  if (!m || !fromRaw) return;
+  const from = normalizePhone(String(fromRaw).startsWith('+') ? fromRaw : (String(fromRaw).replace(/\D/g, '').length > 8 ? '+' + String(fromRaw).replace(/\D/g, '') : fromRaw));
+  if (!from) return;
+  const a = (await pool.query(`SELECT * FROM wa_activations WHERE code = $1 AND via = $2 AND status IN ('pending','mismatch') AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [m[1], via])).rows[0];
   if (!a) return;
   if (a.phone === from) {
     await pool.query(`UPDATE wa_activations SET status = 'verified', verified_at = now() WHERE sid = $1`, [a.sid]);
-    whatsapp.sendText(from, '✅ Votre compte Taama Sira est activé. Retournez dans l’application pour réserver.');
+    if (via === 'whatsapp') whatsapp.sendText(from, '✅ Votre compte Taama Sira est activé. Retournez dans l’application pour réserver.');
   } else {
     await pool.query(`UPDATE wa_activations SET status = 'mismatch', wrong_from = $2 WHERE sid = $1`, [a.sid, from]);
-    whatsapp.sendText(from, `Ce code a été demandé pour un autre numéro. Envoyez-le depuis le WhatsApp du numéro saisi dans l’application.`);
+    if (via === 'whatsapp') whatsapp.sendText(from, `Ce code a été demandé pour un autre numéro. Envoyez-le depuis le WhatsApp du numéro saisi dans l’application.`);
   }
 }
 
@@ -146,4 +164,22 @@ hooks.post('/whatsapp', async (req, res) => {
   } catch (e) { console.error('webhook whatsapp:', e.message); }
 });
 
-module.exports = { auth, hooks, available };
+// SMS reçus sur la puce Taama Sira, transmis par l'appli « SMS Gateway for Android » (événement sms:received).
+// Signature : HMAC-SHA256(corps brut + X-Timestamp) avec la clé de l'appli (Paramètres > Webhooks > Signing Key).
+hooks.post('/sms', async (req, res) => {
+  const key = process.env.SMS_GATEWAY_SIGNING_KEY;
+  const sig = String(req.headers['x-signature'] || '');
+  const ts = String(req.headers['x-timestamp'] || '');
+  if (!key || !req.rawBody || !/^\d+$/.test(ts)) return res.status(403).end();
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return res.status(403).end(); // message trop vieux (rejeu)
+  const expected = crypto.createHmac('sha256', key).update(Buffer.concat([req.rawBody, Buffer.from(ts)])).digest('hex');
+  if (!safeEqual(sig.toLowerCase(), expected)) return res.status(403).end();
+  res.sendStatus(200);
+  try {
+    await ensure();
+    const b = req.body || {};
+    if (b.event === 'sms:received' && b.payload) await handleIncoming(b.payload.sender, b.payload.message || '', 'sms');
+  } catch (e) { console.error('webhook sms:', e.message); }
+});
+
+module.exports = { auth, hooks, available, smsReceiveConfigured };
