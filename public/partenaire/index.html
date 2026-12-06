@@ -310,6 +310,8 @@
   .scan-msg { position: absolute; bottom: 12px; left: 12px; right: 12px; text-align: center; color: #C9D3E6; font-size: 12px; }
   .scan-body { flex: 1; overflow-y: auto; padding: 14px 18px 18px; }
   .scan-manual { display: flex; gap: 8px; }
+  .scan-help { color: #C9D3E6; font-size: 14px; line-height: 1.45; margin: 4px 0 14px; }
+  .scan-help b { color: #fff; }
   .scan-manual input { flex: 1; min-width: 0; border: none; border-radius: 10px; padding: 12px; font-size: 15px; text-transform: uppercase; font-family: inherit; }
   .scan-manual button { border: none; border-radius: 10px; padding: 0 16px; font-weight: 800; background: var(--gold); color: var(--navy-deep); font-size: 14px; cursor: pointer; }
   .scan-result { margin-top: 14px; background: #fff; border-radius: 16px; padding: 16px; }
@@ -554,14 +556,10 @@
       <h3>Contrôle des billets</h3>
       <div class="scan-count" id="scan-count"></div>
     </div>
-    <div class="scan-view">
-      <video id="scan-video" playsinline muted></video>
-      <div class="scan-frame"></div>
-      <div class="scan-msg" id="scan-msg">Placez le QR code du billet dans le cadre</div>
-    </div>
     <div class="scan-body">
+      <p class="scan-help">Demandez au client son <b>numéro de confirmation</b> (sur son reçu Taama Sira), puis tapez-le ici.</p>
       <div class="scan-manual">
-        <input id="scan-input" placeholder="Ou tapez la référence (TM-…)" autocomplete="off">
+        <input id="scan-input" placeholder="Numéro de confirmation (ex. TM-8F3A21C9D0)" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <button id="scan-check">Vérifier</button>
       </div>
       <div id="scan-result"></div>
@@ -951,7 +949,7 @@ function currentBookings() {
   return [...BOOKINGS].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
-const SCAN_BTN = `<div class="scan-btn" id="open-scan" style="grid-column:1/-1">📷 Scanner un billet (embarquement / arrivée)</div>`;
+const SCAN_BTN = `<div class="scan-btn" id="open-scan" style="grid-column:1/-1">🎫 Contrôler un billet (numéro de confirmation)</div>`;
 function renderBookingsTab() {
   const bookings = currentBookings();
   const cat = state.category;
@@ -1127,7 +1125,7 @@ function bookingCardHTML(b) {
         <span class="card-date">${formatDate(b.created_at)}</span>
       </div>
       ${(() => { const f = financeForBooking(b); return `<div class="card-finance"><span class="commission">Taama Sira : -${money(f.commission)} (${Math.round(f.rate*100)}%)</span><span class="net">Partenaire : ${money(f.net)}</span></div>`; })()}
-      ${b.boarded_at ? `<span class="boarded-tag">✓ Billet scanné ${esc(formatDate(b.boarded_at))}</span>` : ''}
+      ${b.boarded_at ? `<span class="boarded-tag">✓ Billet contrôlé ${esc(formatDate(b.boarded_at))}</span>` : ''}
     </div>`;
 }
 
@@ -1295,7 +1293,7 @@ function openDetail(id) {
     <div class="detail-card">
       <h4>Paiement</h4>
       <div class="detail-row"><span class="label">Moyen</span><span class="value">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '—')}</span></div>
-      ${b.boarded_at ? `<div class="detail-row"><span class="label">Billet scanné</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
+      ${b.boarded_at ? `<div class="detail-row"><span class="label">Billet contrôlé</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
       <div class="detail-row"><span class="label">Payé par le client</span><span class="value">${money(b.price_fcfa)}</span></div>
       <div class="detail-row"><span class="label">Commission Taama Sira (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
       <div class="detail-row"><span class="label">Votre revenu</span><span class="value" style="color:var(--success)">${money(fin.net)}</span></div>
@@ -1572,7 +1570,7 @@ function renderStatsTab(skipFetch) {
       <div class="kpi-grid">
         <div class="kpi"><div class="k-label">Votre revenu net</div><div class="k-value">${money(net)}</div><div class="k-sub">sur ${money(gross)} encaissés</div></div>
         <div class="kpi"><div class="k-label">Réservations validées</div><div class="k-value">${ok.length}</div><div class="k-sub">${waiting} en attente</div></div>
-        <div class="kpi"><div class="k-label">Billets scannés aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
+        <div class="kpi"><div class="k-label">Billets contrôlés aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
         <div class="kpi"><div class="k-label">Note des clients</div><div class="k-value">${REVIEWS && REVIEWS.count ? esc(String(REVIEWS.avg).replace(".", ",")) + " / 5" : "—"}</div><div class="k-sub">${REVIEWS ? REVIEWS.count + " avis" : ""}</div></div>
       </div>
       <div class="stats-cols">
@@ -1584,12 +1582,12 @@ function renderStatsTab(skipFetch) {
   $("tab-stats").querySelectorAll("[data-period]").forEach(el => el.addEventListener("click", () => { statsPeriod = el.dataset.period; renderStatsTab(true); }));
 }
 
-/* ---------------- EMBARQUEMENT (scan du QR code) ---------------- */
+/* ---------------- EMBARQUEMENT (contrôle par numéro de confirmation) ---------------- */
 let scanStream = null, scanTimer = null, scanBusy = false, lastScan = "";
 function updateScanCount() {
   const today = dayKey(new Date());
   const n = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
-  $("scan-count").textContent = n + " billet" + (n > 1 ? "s" : "") + " scanné" + (n > 1 ? "s" : "") + " aujourd'hui";
+  $("scan-count").textContent = n + " billet" + (n > 1 ? "s" : "") + " contrôlé" + (n > 1 ? "s" : "") + " aujourd'hui";
 }
 async function openScan() {
   $("scan-result").innerHTML = "";
@@ -1597,29 +1595,7 @@ async function openScan() {
   lastScan = "";
   updateScanCount();
   showScreen("screen-scan");
-  const msg = $("scan-msg");
-  if (!("BarcodeDetector" in window) || !navigator.mediaDevices) {
-    msg.textContent = "La caméra ne peut pas lire les QR codes sur ce navigateur : tapez la référence du billet ci-dessous.";
-    return;
-  }
-  try {
-    const detector = new BarcodeDetector({ formats: ["qr_code"] });
-    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    const video = $("scan-video");
-    video.srcObject = scanStream;
-    await video.play();
-    msg.textContent = "Placez le QR code du billet dans le cadre";
-    scanTimer = setInterval(async () => {
-      if (scanBusy || video.readyState < 2) return;
-      try {
-        const codes = await detector.detect(video);
-        const raw = codes[0] && codes[0].rawValue;
-        if (raw && raw !== lastScan) { lastScan = raw; checkTicket(raw, false); }
-      } catch (e) {}
-    }, 350);
-  } catch (e) {
-    msg.textContent = "Caméra non autorisée : tapez la référence du billet ci-dessous.";
-  }
+  setTimeout(() => $("scan-input").focus(), 150);
 }
 function closeScan() {
   if (scanTimer) clearInterval(scanTimer);
@@ -1650,8 +1626,8 @@ async function checkTicket(code, confirm) {
     }
     const look = {
       valid:   { c: "#2E7D32", i: "✓", t: "Billet valide" },
-      boarded: { c: "#2E7D32", i: "✓", t: "Billet scanné — bon voyage !" },
-      already: { c: "#C77700", i: "!", t: "Billet déjà scanné" },
+      boarded: { c: "#2E7D32", i: "✓", t: "Billet contrôlé — bon voyage !" },
+      already: { c: "#C77700", i: "!", t: "Billet déjà contrôlé" },
       not_confirmed: { c: "#C77700", i: "!", t: data.error || "Réservation non validée" },
       unknown: { c: "#B33A3A", i: "✕", t: data.error || "Billet inconnu" },
       invalid: { c: "#B33A3A", i: "✕", t: data.error || "Code illisible" },

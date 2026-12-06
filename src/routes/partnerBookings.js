@@ -16,7 +16,10 @@ router.get('/bookings', async (req, res) => {
 
 // Embarquement : le partenaire scanne le QR code du billet (ou tape la référence)
 router.post('/bookings/scan', async (req, res) => {
-  const code = String(req.body?.code || '').trim().toUpperCase().replace(/^TAAMA:/, '');
+  let code = String(req.body?.code || '').trim().toUpperCase().replace(/^TAAMA:/, '').replace(/\s+/g, '');
+  // Le client peut dicter le numéro sans « TM- » : on l'ajoute.
+  if (/^TM[A-Z0-9]{6,}$/.test(code)) code = 'TM-' + code.slice(2);
+  else if (/^[A-Z0-9]{6,}$/.test(code)) code = 'TM-' + code;
   if (!/^[A-Z0-9-]{4,30}$/.test(code)) return res.status(400).json({ result: 'invalid', error: 'Code illisible' });
   try {
     await ensureFeatureTables();
@@ -24,7 +27,7 @@ router.post('/bookings/scan', async (req, res) => {
     const b = rows[0];
     if (!b) return res.json({ result: 'unknown', error: 'Billet inconnu pour votre compagnie' });
     if (b.status !== 'Confirmé') return res.json({ result: 'not_confirmed', booking: b, error: b.status === 'En attente' ? 'Réservation pas encore validée' : 'Réservation ' + String(b.status).toLowerCase() });
-    if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Billet déjà scanné' });
+    if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Billet déjà contrôlé' });
     if (req.body?.confirm) {
       const up = await pool.query(`UPDATE bookings SET boarded_at=now() WHERE id=$1 AND boarded_at IS NULL RETURNING *`, [b.id]);
       return res.json({ result: 'boarded', booking: { ...b, ...(up.rows[0] || {}) } });
