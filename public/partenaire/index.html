@@ -1131,6 +1131,7 @@ $("offer-form-submit").addEventListener("click", async () => {
 
 const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money", wave: "Wave", orange_money: "Orange Money", moov_money: "Moov Money", manuel: "Manuel" };
 const OPTION_LABELS = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
+const INFO_LABELS = { vehicle_brand: "Marque du véhicule", vehicle_plate: "Immatriculation" };
 
 // Remboursement : 'demandé' (à approuver par la compagnie), 'approuvé', 'refusé', 'effectué'
 function refundState(b) {
@@ -1349,6 +1350,11 @@ function openDetail(id) {
     <div class="detail-card">
       <h4>Options choisies</h4>
       ${Object.entries(b.options).filter(([k,v]) => v && OPTION_LABELS[k]).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
+    </div>` : ''}
+    ${(b.options && Object.keys(INFO_LABELS).some(k => b.options[k])) ? `
+    <div class="detail-card">
+      <h4>Véhicule à assurer</h4>
+      ${Object.keys(INFO_LABELS).filter(k => b.options[k]).map(k => `<div class="detail-row"><span class="label">${INFO_LABELS[k]}</span><span class="value">${esc(b.options[k])}</span></div>`).join('')}
     </div>` : ''}
   `;
 
