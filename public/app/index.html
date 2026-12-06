@@ -507,7 +507,9 @@ function Login({ onLoggedIn }) {
   const [phone, setPhone] = useState("+223 ");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [mode, setMode] = useState(null); // "sms" | "simple" | "unavailable"
+  const [mode, setMode] = useState(null); // "code" | "simple" | "unavailable"
+  const [channels, setChannels] = useState(["sms"]);
+  const [channel, setChannel] = useState("sms"); // comment le code a été envoyé
   const [step, setStep] = useState("form"); // "form" | "code"
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -515,7 +517,9 @@ function Login({ onLoggedIn }) {
   const [wait, setWait] = useState(0);
 
   useEffect(() => {
-    apiCall("/auth/config").then((c) => setMode(c.login || "sms")).catch(() => setMode("sms"));
+    apiCall("/auth/config")
+      .then((c) => { setMode(c.login === "sms" ? "code" : (c.login || "code")); if (Array.isArray(c.channels) && c.channels.length) setChannels(c.channels); })
+      .catch(() => setMode("code"));
   }, []);
   useEffect(() => {
     if (wait <= 0) return;
@@ -526,7 +530,8 @@ function Login({ onLoggedIn }) {
   const cleanPhone = phone.replace(/[\s.\-]/g, "");
   const canSubmit = nom.trim() && prenoms.trim() && cleanPhone.length > 7;
 
-  const sendCode = async () => {
+  const sendCode = async (via) => {
+    via = via || channel;
     setError(null);
     if (!canSubmit) {
       setError("Merci de remplir le nom, le(s) prénom(s) et le numéro de téléphone.");
@@ -543,7 +548,8 @@ function Login({ onLoggedIn }) {
         onLoggedIn(data.token, data.user);
         return;
       }
-      const data = await apiCall("/auth/request-otp", { method: "POST", body: JSON.stringify({ phone: cleanPhone }) });
+      setChannel(via);
+      const data = await apiCall("/auth/request-otp", { method: "POST", body: JSON.stringify({ phone: cleanPhone, channel: via }) });
       setSentTo(data.phone || cleanPhone);
       setDevCode(data.dev_otp || null);
       setCode("");
@@ -589,7 +595,7 @@ function Login({ onLoggedIn }) {
       <div className="mb-8">
         <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : "Connexion"}</div>
         <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
-          {step === "code" ? <>Entrez le code à 6 chiffres envoyé par SMS au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
+          {step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
         </div>
       </div>
 
@@ -600,28 +606,47 @@ function Login({ onLoggedIn }) {
           <Field label="Nom">{input(nom, setNom, { autoComplete: "family-name" })}</Field>
           <Field label="Prénom(s)">{input(prenoms, setPrenoms, { autoComplete: "given-name" })}</Field>
           <Field label="Numéro de téléphone">{input(phone, setPhone, { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
-          <button onClick={sendCode} disabled={loading || !mode} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading || !mode ? 0.7 : 1 }}>
-            <span className="text-white text-sm font-medium">
-              {loading ? (mode === "simple" ? "Connexion en cours…" : "Envoi du code…") : mode === "simple" ? "Se connecter" : "Recevoir le code par SMS"}
-            </span>
-          </button>
+          {mode === "simple" || !mode ? (
+            <button onClick={() => sendCode()} disabled={loading || !mode} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading || !mode ? 0.7 : 1 }}>
+              <span className="text-white text-sm font-medium">{loading ? "Connexion en cours…" : "Se connecter"}</span>
+            </button>
+          ) : (
+            <>
+              {channels.length > 1 && <div className="text-xs mt-2" style={{ color: "#FFFFFFcc" }}>Recevoir mon code par :</div>}
+              {channels.includes("whatsapp") && (
+                <button onClick={() => sendCode("whatsapp")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
+                  <span className="text-white text-sm font-medium">{loading && channel === "whatsapp" ? "Envoi du code…" : "💬 WhatsApp"}</span>
+                </button>
+              )}
+              {channels.includes("sms") && (
+                <button onClick={() => sendCode("sms")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
+                  <span className="text-white text-sm font-medium">{loading && channel === "sms" ? "Envoi du code…" : "✉️ SMS"}</span>
+                </button>
+              )}
+            </>
+          )}
           <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
-            {mode === "simple" ? "" : "Un code vous est envoyé par SMS pour vérifier que ce numéro est bien le vôtre. "}
+            {mode === "simple" ? "" : "Un code vous est envoyé pour vérifier que ce numéro est bien le vôtre. "}
             Une fois connecté, vous restez connecté sur cet appareil.
           </p>
         </div>
       ) : (
         <div className="w-full flex flex-col gap-3">
-          <Field label="Code reçu par SMS">
+          <Field label={channel === "whatsapp" ? "Code reçu sur WhatsApp" : "Code reçu par SMS"}>
             {input(code, (v) => setCode(v.replace(/\D/g, "").slice(0, 6)), { inputMode: "numeric", autoComplete: "one-time-code", placeholder: "••••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
           </Field>
           {devCode && <p className="text-[11px]" style={{ color: "#E8CD7A" }}>Mode test : votre code est {devCode}</p>}
           <button onClick={verify} disabled={loading} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
             <span className="text-white text-sm font-medium">{loading ? "Vérification…" : "Valider et se connecter"}</span>
           </button>
-          <button onClick={sendCode} disabled={loading || wait > 0} className="text-xs underline" style={{ color: wait > 0 ? "#FFFFFF66" : "#E8CD7A", background: "none", border: "none" }}>
+          <button onClick={() => sendCode()} disabled={loading || wait > 0} className="text-xs underline" style={{ color: wait > 0 ? "#FFFFFF66" : "#E8CD7A", background: "none", border: "none" }}>
             {wait > 0 ? `Renvoyer le code dans ${wait} s` : "Renvoyer le code"}
           </button>
+          {channels.length > 1 && wait <= 0 && (
+            <button onClick={() => sendCode(channel === "whatsapp" ? "sms" : "whatsapp")} disabled={loading} className="text-xs underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>
+              {channel === "whatsapp" ? "Recevoir plutôt par SMS" : "Recevoir plutôt sur WhatsApp"}
+            </button>
+          )}
           <button onClick={() => { setStep("form"); setError(null); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>
             Changer de numéro
           </button>
