@@ -2325,7 +2325,11 @@ function BookingRow({ b, onReceipt, onReview, onRefund }) {
         {b.rescheduled && <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
         {b.refundRequestedAt && (b.paymentStatus === "remboursé"
           ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#3D6B4F" }}>↩︎ Remboursé sur votre Mobile Money ✓</div>
-          : <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Remboursement en cours — au plus tard {dueText}</div>)}
+          : b.refundStatus === "refusé"
+          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#A63D2F" }}>↩︎ Remboursement refusé par la compagnie{b.refundRefuseReason ? " : " + b.refundRefuseReason : ""} — votre billet reste valable</div>
+          : b.refundStatus === "approuvé" && dueText
+          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Remboursement accepté — au plus tard {dueText}</div>
+          : <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Demande envoyée — en attente de l'accord de la compagnie</div>)}
         {canRefund && (
           <button onClick={(e) => { e.stopPropagation(); onRefund(b); }} className="text-[11px] mt-1.5 font-semibold underline" style={{ color: "#A63D2F" }}>
             Demander un remboursement
@@ -2416,12 +2420,12 @@ function TaamaApp() {
   const [reviewBooking, setReviewBooking] = useState(null);
   // Demande de remboursement : la réservation est annulée, Taama Sira rembourse sous 24 h
   const requestRefund = async (b) => {
-    const ok = window.confirm("Demander le remboursement de " + Number(b.price || 0).toLocaleString("fr-FR") + " FCFA ?\n\nVotre réservation " + b.reference + " sera annulée et l'argent vous sera renvoyé sur votre Mobile Money dans les 24 heures.");
+    const ok = window.confirm("Demander le remboursement de " + Number(b.price || 0).toLocaleString("fr-FR") + " FCFA ?\n\nVotre réservation " + b.reference + " sera annulée. La compagnie doit d'abord accepter, puis l'argent vous est renvoyé sur votre Mobile Money dans les 24 heures.");
     if (!ok) return;
     try {
       await apiCall("/bookings/" + encodeURIComponent(b.id) + "/refund-request", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({}) });
       await loadBookings(token);
-      window.alert("Demande envoyée. Vous serez remboursé dans les 24 heures.");
+      window.alert("Demande envoyée à la compagnie. Dès qu'elle accepte, vous êtes remboursé dans les 24 heures.");
     } catch (e) {
       window.alert(e.message || "La demande n'a pas pu être envoyée.");
     }
@@ -2455,6 +2459,8 @@ function TaamaApp() {
           paymentStatus: b.payment_status,
           refundRequestedAt: (b.options && b.options.refund_requested_at) || null,
           refundDueAt: (b.options && b.options.refund_due_at) || null,
+          refundStatus: b.refund_status || null,
+          refundRefuseReason: (b.options && b.options.refund_refuse_reason) || null,
           myRating: b.my_rating,
         }))
       );

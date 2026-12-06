@@ -6,6 +6,7 @@ const { splitAmount, getLiveCommissionRate } = require('../utils/finance');
 const { requireEnv, safeEqual } = require('../middleware/security');
 const { notifyPartner } = require('../utils/push');
 const { ensureFeatureTables } = require('../utils/features');
+const adminEvents = require('../adminEvents');
 
 const router = express.Router();
 
@@ -67,8 +68,9 @@ router.post('/:id/review', requireAuth, async(req,res)=>{
   }catch(err){console.error('review:',err.message);return res.status(500).json({error:'Erreur serveur'});}
 });
 
-// Le client demande un remboursement : la réservation est annulée et le
-// remboursement Mobile Money est effectué par Taama Sira dans les 24 heures.
+// Le client demande un remboursement : la réservation est annulée (place libérée),
+// la compagnie partenaire doit approuver, puis Taama Sira rembourse sous 24 h.
+// L'admin est prévenu à chaque étape (demande du client, accord du partenaire).
 router.post('/:id/refund-request', requireAuth, async(req,res)=>{
   const reason=String(req.body?.reason||'').trim().slice(0,300)||null;
   await ensureFeatureTables().catch(()=>{});
@@ -83,10 +85,15 @@ router.post('/:id/refund-request', requireAuth, async(req,res)=>{
     if(!['En attente','Confirmé'].includes(b.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Cette réservation ne peut plus être remboursée'});}
     if(b.boarded_at){await client.query('ROLLBACK');return res.status(409).json({error:'Vous avez déjà embarqué : remboursement impossible'});}
     if(b.payment_status!=='payé'){await client.query('ROLLBACK');return res.status(409).json({error:"Aucun paiement à rembourser"});}
-    const now=new Date(), due=new Date(now.getTime()+24*3600*1000);
-    const patch={refund_requested_at:now.toISOString(),refund_due_at:due.toISOString(),refund_reason:reason,status_before_refund:b.status};
-    const up=await client.query(`UPDATE bookings SET status='Annulé', cancelled_at=now(), refund_status='demandé', refund_fcfa=price_fcfa, options=COALESCE(options::jsonb,'{}'::jsonb)||$1::jsonb WHERE id=$2 RETURNING *`,[JSON.stringify(patch),b.id]);
+    const now=new Date();
+    const patch={refund_requested_at:now.toISOString(),refund_reason:reason,status_before_refund:b.status};
+    const up=await client.query(`UPDATE bookings SET status='Annulé', cancelled_at=now(), refund_status='demandé', refund_fcfa=price_fcfa, options=(COALESCE(options::jsonb,'{}'::jsonb)-'refund_due_at')||$1::jsonb WHERE id=$2 RETURNING *`,[JSON.stringify(patch),b.id]);
     await client.query('COMMIT');
+    const info=await pool.query(`SELECT l.partner_id, l.title FROM listings l WHERE l.id=$1`,[b.listing_id]).catch(()=>({rows:[]}));
+    const partnerId=info.rows[0]&&info.rows[0].partner_id;
+    notifyPartner(partnerId);
+    adminEvents.emit('refund',{step:'demande',reference:b.reference,listing:info.rows[0]&&info.rows[0].title});
+    adminEvents.emit('booking',{id:b.id,reference:b.reference,status:'Annulé'});
     return res.json(up.rows[0]);
   }catch(err){await client.query('ROLLBACK').catch(()=>{});console.error('refund-request:',err.message);return res.status(500).json({error:'Erreur serveur'});}
   finally{client.release();}

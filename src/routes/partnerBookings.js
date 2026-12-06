@@ -3,6 +3,7 @@ const pool = require('../db');
 const requirePartner = require('../middleware/requirePartner');
 const { notifyUser } = require('../utils/userPush');
 const { ensureFeatureTables } = require('../utils/features');
+const adminEvents = require('../adminEvents');
 
 const router = express.Router();
 router.use(requirePartner);
@@ -91,6 +92,47 @@ router.patch('/bookings/:id/reschedule', async (req, res) => {
   } catch (err) { await client.query('ROLLBACK').catch(() => {}); console.error('reschedule:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
   finally { client.release(); }
 });
+
+// Remboursement demandé par le client : la compagnie approuve (Taama Sira rembourse
+// alors sous 24 h) ou refuse en donnant une raison (la réservation est rétablie).
+const frDateTime = (d) => new Date(d).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
+router.post('/bookings/:id/refund-approve', (req, res) => decideRefund(req, res, true));
+router.post('/bookings/:id/refund-refuse', (req, res) => decideRefund(req, res, false));
+async function decideRefund(req, res, approve) {
+  const reason = String(req.body?.reason || '').trim().slice(0, 300);
+  if (!approve && !reason) return res.status(400).json({ error: 'Indiquez la raison du refus' });
+  await ensureFeatureTables().catch(() => {});
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(`SELECT b.*, l.title AS listing_title, l.metadata AS listing_metadata FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=$1 AND l.partner_id=$2 FOR UPDATE OF b`, [req.params.id, req.partnerId]);
+    const b = rows[0];
+    if (!b) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Réservation introuvable pour ce partenaire' }); }
+    const o = (b.options && typeof b.options === 'object') ? b.options : {};
+    if (!o.refund_requested_at) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Aucune demande de remboursement' }); }
+    if (b.refund_status && b.refund_status !== 'demandé') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Cette demande a déjà été traitée' }); }
+    const now = new Date();
+    let up, due = null;
+    if (approve) {
+      due = new Date(now.getTime() + 24 * 3600 * 1000);
+      up = await client.query(`UPDATE bookings SET refund_status='approuvé', options=COALESCE(options::jsonb,'{}'::jsonb)||$1::jsonb WHERE id=$2 RETURNING *`,
+        [JSON.stringify({ refund_approved_at: now.toISOString(), refund_due_at: due.toISOString() }), b.id]);
+    } else {
+      const back = ['En attente', 'Confirmé'].includes(o.status_before_refund) ? o.status_before_refund : 'Confirmé';
+      up = await client.query(`UPDATE bookings SET status=$3::varchar, cancelled_at=NULL, refund_status='refusé', refund_fcfa=0, options=COALESCE(options::jsonb,'{}'::jsonb)||$1::jsonb WHERE id=$2 RETURNING *`,
+        [JSON.stringify({ refund_refused_at: now.toISOString(), refund_refuse_reason: reason }), b.id, back]);
+    }
+    await client.query('COMMIT');
+    notifyUser(b.user_id, approve
+      ? { title: 'Remboursement accepté ↩︎', body: `${b.listing_title} · ${b.reference} — la compagnie a accepté. Vous serez remboursé au plus tard le ${frDateTime(due)}.`, url: '/app/', tag: b.reference }
+      : { title: 'Remboursement refusé', body: `${b.listing_title} · ${b.reference} — ${reason}. Votre billet reste valable.`, url: `/app/?recu=${b.reference}`, tag: b.reference });
+    adminEvents.emit('refund', { step: approve ? 'approuve' : 'refuse', reference: b.reference, listing: b.listing_title });
+    adminEvents.emit('booking', { id: b.id, reference: b.reference });
+    const out = { ...up.rows[0], listing_metadata: b.listing_metadata };
+    return res.json({ ...out, departure: departureOf(out) });
+  } catch (err) { await client.query('ROLLBACK').catch(() => {}); console.error('refund decision:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+  finally { client.release(); }
+}
 
 router.patch('/bookings/:id/confirm', (req,res) => updateBookingStatus(req,res,'Confirmé'));
 router.patch('/bookings/:id/reject', (req,res) => updateBookingStatus(req,res,'Rejeté'));

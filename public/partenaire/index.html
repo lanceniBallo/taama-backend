@@ -194,6 +194,7 @@
   .btn-action { flex:1; text-align:center; padding:13px 0; border-radius:10px; font-weight:700; font-size:13.5px; cursor:pointer; }
   .btn-reject { background:#fff; border:1.5px solid var(--danger); color: var(--danger); }
   .btn-confirm { background: var(--success); color:#fff; border:none; }
+  .refund-banner { background:#F6D9D5; color:#A63D2F; font-weight:800; font-size:13px; padding:12px 14px; border-radius:12px; margin-bottom:10px; text-align:center; }
   .refund-note { background:#FFF3E0; color:#8A5A1E; font-size:12px; padding:12px 16px; margin:0 16px 16px; border-radius:10px; text-align:center; }
 
   /* ---------- Tab bar ---------- */
@@ -894,6 +895,7 @@ async function openMain() {
 }
 
 let knownBookingIds = null; // null = premier chargement (pas d'alerte)
+let knownRefundIds = new Set();
 async function fetchBookings() {
   if (!BOOKINGS.length) $("tab-bookings").innerHTML = `<div class="empty-state">Chargement…</div>`;
   try {
@@ -911,8 +913,11 @@ async function fetchBookings() {
     if (knownBookingIds) {
       const fresh = BOOKINGS.filter(b => !knownBookingIds.has(String(b.id)));
       if (fresh.length) alertNewBookings(fresh);
+      const newRefunds = pendingRefunds().filter(x => !knownRefundIds.has(String(x.id)));
+      if (newRefunds.length) toast(`↩︎ ${newRefunds.length > 1 ? newRefunds.length + " nouvelles demandes" : "Nouvelle demande"} de remboursement à approuver`);
     }
     knownBookingIds = ids;
+    knownRefundIds = new Set(pendingRefunds().map(x => String(x.id)));
   } catch (err) {
     BOOKINGS = [];
     toast("Impossible de charger les réservations");
@@ -970,7 +975,10 @@ function renderBookingsTab() {
   if (bookings.length === 0) {
     $("tab-bookings").innerHTML = SCAN_BTN + `<div class="empty-state">${cat.empty}</div>`;
   } else {
-    $("tab-bookings").innerHTML = SCAN_BTN + bookings.map(bookingCardHTML).join("");
+    const pend = pendingRefunds();
+    const banner = pend.length ? `<div class="refund-banner" style="grid-column:1/-1">↩︎ ${pend.length} demande${pend.length > 1 ? "s" : ""} de remboursement à approuver</div>` : "";
+    const ordered = [...pend, ...bookings.filter(b => refundState(b) !== "demandé")];
+    $("tab-bookings").innerHTML = SCAN_BTN + banner + ordered.map(bookingCardHTML).join("");
     bindBookingCards("#tab-bookings");
   }
   $("open-scan").addEventListener("click", openScan);
@@ -1124,6 +1132,20 @@ $("offer-form-submit").addEventListener("click", async () => {
 const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money", wave: "Wave", orange_money: "Orange Money", moov_money: "Moov Money", manuel: "Manuel" };
 const OPTION_LABELS = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
 
+// Remboursement : 'demandé' (à approuver par la compagnie), 'approuvé', 'refusé', 'effectué'
+function refundState(b) {
+  if (!b.options || !b.options.refund_requested_at) return null;
+  if (b.payment_status === "remboursé" || b.refund_status === "effectué") return "effectué";
+  return b.refund_status || "demandé";
+}
+function refundTagHTML(b) {
+  const st = refundState(b);
+  if (!st) return "";
+  const t = { "demandé": ["↩︎ Remboursement à approuver", "#F6D9D5", "#A63D2F"], "approuvé": ["↩︎ Remboursement approuvé", "#FCE9CC", "#8A4B00"], "refusé": ["↩︎ Remboursement refusé", "#E4E8F0", "#4A5468"], "effectué": ["↩︎ Client remboursé", "#DCEFE2", "#3D6B4F"] }[st];
+  return `<span class="resched-tag" style="background:${t[1]};color:${t[2]}">${t[0]}</span>`;
+}
+function pendingRefunds() { return BOOKINGS.filter(b => refundState(b) === "demandé"); }
+
 function bookingCardHTML(b) {
   const cls = statusClass(b.status);
   const label = STATUS_LABELS[b.status] || b.status;
@@ -1136,7 +1158,7 @@ function bookingCardHTML(b) {
       <div class="card-route">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '')}</div>
       ${(() => { const t = formatDepart(b.departure); if (!t) return ''; const past = b.departure.date && b.departure.date < todayIsoUTC() && !b.boarded_at && b.status === 'Confirmé'; return `<div class="card-depart${past ? ' past' : ''}">🕒 Départ : ${esc(t)}${past ? ' — absent ?' : ''}</div>`; })()}
       ${b.options && b.options.rescheduled_at ? `<span class="resched-tag">🗓️ Reprogrammé</span>` : ''}
-      ${b.options && b.options.refund_requested_at ? `<span class="resched-tag" style="background:#F6D9D5;color:#A63D2F">↩︎ Remboursement demandé par le client</span>` : ''}
+      ${refundTagHTML(b)}
       <div class="card-bottom">
         <span class="card-amount">${money(b.price_fcfa)}</span>
         <span class="card-date">${formatDate(b.created_at)}</span>
@@ -1355,8 +1377,24 @@ function openDetail(id) {
       </div>`;
     $("btn-resched-open").addEventListener("click", () => { $("resched-box").hidden = false; $("btn-resched-open").hidden = true; });
     $("btn-resched-save").addEventListener("click", () => rescheduleBooking(b, $("resched-date").value, $("resched-time").value));
-  } else if (b.options && b.options.refund_requested_at) {
-    actionsEl.innerHTML = `<div class="refund-note">Le client a annulé et demandé un remboursement le ${esc(formatDate(b.options.refund_requested_at))}. Taama Sira le rembourse sous 24 h ; cette réservation ne compte plus dans vos revenus et la place est libérée.</div>`;
+  } else if (refundState(b) === "demandé") {
+    actionsEl.innerHTML = `
+      <div class="refund-note" style="text-align:left">Le client a demandé le remboursement de ${money(b.refund_fcfa || b.price_fcfa)} le ${esc(formatDate(b.options.refund_requested_at))}${b.options.refund_reason ? ` (« ${esc(b.options.refund_reason)} »)` : ""}. La place est libérée. Si vous approuvez, Taama Sira rembourse le client dans les 24 heures et cette réservation ne compte plus dans vos revenus.</div>
+      <div class="actions-row">
+        <div class="btn-action btn-reject" id="btn-refund-refuse">Refuser</div>
+        <div class="btn-action btn-confirm" id="btn-refund-approve">Approuver le remboursement</div>
+      </div>
+      <div id="refund-refuse-box" hidden style="padding:0 16px 16px">
+        <textarea id="refund-refuse-reason" rows="3" maxlength="300" placeholder="Raison du refus (le client la verra)" style="width:100%;border-radius:10px;padding:10px;font:inherit;border:1px solid rgba(0,0,0,.15)"></textarea>
+        <div class="btn-action btn-reject" id="btn-refund-refuse-send" style="margin-top:8px">Confirmer le refus</div>
+      </div>`;
+    $("btn-refund-approve").addEventListener("click", () => decideRefund(b, true));
+    $("btn-refund-refuse").addEventListener("click", () => { $("refund-refuse-box").hidden = false; $("refund-refuse-reason").focus(); });
+    $("btn-refund-refuse-send").addEventListener("click", () => decideRefund(b, false, $("refund-refuse-reason").value));
+  } else if (refundState(b) === "approuvé") {
+    actionsEl.innerHTML = `<div class="refund-note">Vous avez approuvé le remboursement le ${esc(formatDate(b.options.refund_approved_at))}. Taama Sira rembourse le client au plus tard le ${esc(formatDate(b.options.refund_due_at))}.</div>`;
+  } else if (refundState(b) === "effectué") {
+    actionsEl.innerHTML = `<div class="refund-note">Le client a été remboursé${b.options.refunded_at ? " le " + esc(formatDate(b.options.refunded_at)) : ""}.</div>`;
   } else if (cls === "rejected") {
     actionsEl.innerHTML = `<div class="refund-note">Remboursement Mobile Money initié automatiquement pour ce client.</div>`;
   } else {
@@ -1364,6 +1402,26 @@ function openDetail(id) {
   }
 
   showScreen("screen-detail");
+}
+
+async function decideRefund(b, approve, reason) {
+  reason = String(reason || "").trim();
+  if (!approve && !reason) { toast("Écrivez la raison du refus"); return; }
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/${encodeURIComponent(b.id)}/refund-${approve ? "approve" : "refuse"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify(approve ? {} : { reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "échec");
+    const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+    if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], ...data };
+    toast(approve ? "Remboursement approuvé — Taama Sira rembourse sous 24 h" : "Remboursement refusé — le billet du client reste valable");
+    openDetail(b.id);
+  } catch (err) {
+    toast("Erreur : " + err.message);
+  }
 }
 
 async function rescheduleBooking(b, date, time) {
