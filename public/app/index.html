@@ -527,6 +527,7 @@ function DesktopNav({ go, onLogout, current }) {
         </nav>
         <div className="ml-auto flex items-center gap-3">
           <button onClick={() => go("mybookings")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#C08A3E", color: "#fff" }}>📋 Mes réservations</button>
+          <button onClick={() => go("profile")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#FFFFFF14", color: "#fff" }}>👤 Profil</button>
           <button onClick={onLogout} className="text-sm px-3 py-2 rounded-full" style={{ color: "#E08A7E" }}>Se déconnecter</button>
         </div>
       </div>
@@ -917,7 +918,128 @@ function Login({ onLoggedIn }) {
   );
 }
 
-function Home({ go, bookings, onLogout, onReceipt }) {
+// ---------------------------------------------------------------------------
+// Menu (☰ en haut à droite) : profil, réservations, code, conditions, aide, suppression du compte
+// ---------------------------------------------------------------------------
+function SideMenu({ onClose, go, onLogout, user }) {
+  const item = (label, onClick, color) => (
+    <button onClick={onClick} className="block text-left w-full" style={{ fontFamily: "'Fraunces', serif", fontWeight: 800, fontSize: 26, color: color || "#FFFFFF", padding: "10px 0", letterSpacing: ".5px", background: "none", border: "none" }}>{label}</button>
+  );
+  const small = (label, onClick, color) => (
+    <button onClick={onClick} className="block text-left w-full text-base" style={{ color: color || "#F0ECE1CC", padding: "9px 0", background: "none", border: "none" }}>{label}</button>
+  );
+  const to = (s) => () => { onClose(); go(s); };
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#0E1626", overflowY: "auto" }}>
+      <div className="px-6" style={{ paddingTop: "max(22px, env(safe-area-inset-top))", paddingBottom: 30, maxWidth: 520, margin: "0 auto" }}>
+        <div className="flex items-center justify-between">
+          <button onClick={onClose} aria-label="Fermer le menu" style={{ color: "#C08A3E", fontSize: 34, lineHeight: 1, background: "none", border: "none" }}>✕</button>
+          <img src="icon-192.png" alt="" style={{ width: 40, height: 40, borderRadius: "50%", background: "#fff", objectFit: "contain" }} />
+        </div>
+        {user && (
+          <div className="mt-6 text-sm" style={{ color: "#F0ECE199" }}>
+            Bonjour <b style={{ color: "#fff" }}>{(user.full_name || "").split(" ")[0] || "et bienvenue"}</b> · {user.phone}
+          </div>
+        )}
+        <div className="mt-8">
+          {item("PROFIL", to("profile"))}
+          {item("MES RÉSERVATIONS", to("mybookings"))}
+          {item("AIDE", () => window.open("https://wa.me/22374537186?text=Bonjour%20Taama%20Sira", "_blank"))}
+        </div>
+        <div className="mt-6 pt-5" style={{ borderTop: "1px solid #FFFFFF1A" }}>
+          {small("🔒  Modifier mon code personnel", to("changepin"))}
+          {small("📄  Conditions et confidentialité", () => { window.location.href = "/confidentialite"; })}
+          {small("🗑️  Supprimer mon compte", () => { window.location.href = "/supprimer-compte"; }, "#E08A7E")}
+          {small("↩︎  Se déconnecter", () => { onClose(); onLogout(); }, "#E08A7E")}
+        </div>
+        <button onClick={() => { try { localStorage.setItem("taama_role", "partner"); } catch (_) {} window.location.href = "/partenaire/"; }}
+          className="mt-8 rounded-full px-5 py-3 text-sm font-bold" style={{ background: "#C08A3E", color: "#0A1F3D", border: "none" }}>
+          Passer en mode partenaire
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Profile({ back, token, user, onUpdated }) {
+  const parts = String((user && user.full_name) || "").trim().split(/\s+/);
+  const [prenoms, setPrenoms] = useState(parts.length > 1 ? parts.slice(0, -1).join(" ") : parts[0] || "");
+  const [nom, setNom] = useState(parts.length > 1 ? parts[parts.length - 1] : "");
+  const [email, setEmail] = useState((user && user.email) || "");
+  const [phone, setPhone] = useState((user && user.phone) || "");
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    apiCall("/auth/me", { headers: { Authorization: "Bearer " + token } }).then((u) => {
+      const p = String(u.full_name || "").trim().split(/\s+/);
+      setPrenoms(p.length > 1 ? p.slice(0, -1).join(" ") : p[0] || ""); setNom(p.length > 1 ? p[p.length - 1] : "");
+      setEmail(u.email || ""); setPhone(u.phone || "");
+    }).catch(() => {});
+  }, []);
+  const save = async () => {
+    setMsg(null); setBusy(true);
+    try {
+      const u = await apiCall("/auth/me", { method: "PATCH", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ nom: nom.trim(), prenoms: prenoms.trim(), email: email.trim() }) });
+      onUpdated(u); setMsg({ ok: true, t: "Profil enregistré" });
+    } catch (e) { setMsg({ ok: false, t: e.message || "Erreur" }); }
+    finally { setBusy(false); }
+  };
+  const row = (icon, value, set, extra = {}) => (
+    <div className="flex items-center gap-3 py-3.5" style={{ borderBottom: "1px solid #FFFFFF1F" }}>
+      <span style={{ width: 26, textAlign: "center", fontSize: 18 }}>{icon}</span>
+      <input value={value} onChange={(e) => set && set(e.target.value)} readOnly={!set} className="flex-1 min-w-0 bg-transparent outline-none text-base" style={{ color: set ? "#FFFFFF" : "#F0ECE199" }} {...extra} />
+    </div>
+  );
+  return (
+    <div className="pb-10">
+      <TopBar title="Mon profil" onBack={back} />
+      <div className="px-6">
+        {row("👤", prenoms, setPrenoms, { placeholder: "Prénom(s)", autoComplete: "given-name" })}
+        {row("👤", nom, setNom, { placeholder: "Nom", autoComplete: "family-name" })}
+        {row("🇲🇱", phone, null)}
+        {row("✉️", email, setEmail, { placeholder: "E-mail (facultatif)", type: "email", autoComplete: "email" })}
+        <div className="text-[11px] mt-2" style={{ color: "#F0ECE180" }}>Le numéro ne peut pas être modifié : il sert à vous connecter.</div>
+        <button onClick={save} disabled={busy} className="w-full mt-6 rounded-full py-4 text-base font-bold" style={{ background: "#C08A3E", color: "#0A1F3D", opacity: busy ? 0.7 : 1 }}>{busy ? "Enregistrement…" : "Enregistrer"}</button>
+        {msg && <div className="text-sm mt-3 text-center" style={{ color: msg.ok ? "#7FD39B" : "#F2A398" }}>{msg.t}</div>}
+      </div>
+    </div>
+  );
+}
+
+function ChangePin({ back, token }) {
+  const [cur, setCur] = useState(""); const [a, setA] = useState(""); const [b, setB] = useState("");
+  const [msg, setMsg] = useState(null); const [busy, setBusy] = useState(false);
+  const digits = (set) => (e) => set(e.target.value.replace(/\D/g, "").slice(0, 6));
+  const submit = async () => {
+    setMsg(null);
+    if (!/^\d{4,6}$/.test(a)) return setMsg({ ok: false, t: "Le nouveau code doit faire 4 à 6 chiffres." });
+    if (a !== b) return setMsg({ ok: false, t: "Les deux nouveaux codes ne sont pas identiques." });
+    setBusy(true);
+    try {
+      await apiCall("/auth/me/pin", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ current_pin: cur, new_pin: a }) });
+      setMsg({ ok: true, t: "Code modifié. Utilisez-le à votre prochaine connexion." }); setCur(""); setA(""); setB("");
+    } catch (e) { setMsg({ ok: false, t: e.message || "Erreur" }); }
+    finally { setBusy(false); }
+  };
+  const field = (label, value, onChange) => (
+    <Field label={label}><input value={value} onChange={onChange} type="password" inputMode="numeric" placeholder="••••" className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 }} /></Field>
+  );
+  return (
+    <div className="pb-10">
+      <TopBar title="Modifier mon code" onBack={back} />
+      <div className="px-5 flex flex-col gap-3">
+        {field("Code actuel", cur, digits(setCur))}
+        {field("Nouveau code (4 à 6 chiffres)", a, digits(setA))}
+        {field("Confirmez le nouveau code", b, digits(setB))}
+        <button onClick={submit} disabled={busy} className="rounded-full py-4 mt-2 text-base font-bold" style={{ background: "#C08A3E", color: "#0A1F3D", opacity: busy ? 0.7 : 1 }}>{busy ? "…" : "Enregistrer le nouveau code"}</button>
+        {msg && <div className="text-sm text-center" style={{ color: msg.ok ? "#7FD39B" : "#F2A398" }}>{msg.t}</div>}
+        <div className="text-[11px] text-center" style={{ color: "#F0ECE180" }}>Code actuel oublié ? Déconnectez-vous puis touchez « Code oublié ? » sur l'écran de connexion.</div>
+      </div>
+    </div>
+  );
+}
+
+function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
   const SERVICES = [
     { emoji: "✈️", label: "Billets", sub: "Bus & avion", color: "#C08A3E", to: "tickets" },
     { emoji: "🚕", label: "Taxi", sub: "Voiture & moto", color: "#B5722E", to: "taxi" },
@@ -968,9 +1090,9 @@ function Home({ go, bookings, onLogout, onReceipt }) {
       <div className="lg:hidden pb-8">
         <div className="px-5 pb-3 flex items-center justify-between" style={{ paddingTop: "max(20px, env(safe-area-inset-top))" }}>
           <Logo size={24} />
-          <button onClick={() => go("mybookings")} className="flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-full"
-            style={{ background: "#FFFFFF14", color: "#FFFFFF" }}>
-            📋 Mes réservations
+          <button onClick={onMenu} aria-label="Ouvrir le menu" className="flex items-center justify-center rounded-full"
+            style={{ width: 46, height: 46, background: "#FFFFFF14", border: "none" }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8CD7A" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
         </div>
 
@@ -1023,10 +1145,7 @@ function Home({ go, bookings, onLogout, onReceipt }) {
         </div>
 
         <div className="px-5 mt-5">
-          <button onClick={onLogout} className="w-full text-sm font-medium py-3 rounded-xl" style={{ color: "#E08A7E", background: "#FFFFFF0d" }}>
-            Se déconnecter
-          </button>
-          <div className="flex justify-center gap-5 mt-4 text-xs" style={{ color: "#FFFFFF80" }}>
+          <div className="flex justify-center gap-5 mt-2 text-xs" style={{ color: "#FFFFFF80" }}>
             <a href="/confidentialite" className="underline">Confidentialité</a>
             <a href="/supprimer-compte" className="underline">Supprimer mon compte</a>
           </div>
@@ -2930,6 +3049,7 @@ function TaamaApp() {
   const [tripOptionsState, setTripOptionsState] = useState({});
   const [finalTotal, setFinalTotal] = useState(null);
   const [activationFee, setActivationFee] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [detailItem, setDetailItem] = useState(null);
   const [detailOrigin, setDetailOrigin] = useState("home");
   const [lastReference, setLastReference] = useState(null);
@@ -3178,7 +3298,9 @@ function TaamaApp() {
 
   const screens = {
     login: <Login onLoggedIn={handleLoggedIn} />,
-    home: <Home go={setScreen} bookings={bookings} onLogout={handleLogout} onReceipt={openReceipt} />,
+    home: <Home go={setScreen} bookings={bookings} onLogout={handleLogout} onReceipt={openReceipt} onMenu={() => setMenuOpen(true)} />,
+    profile: <Profile back={() => setScreen("home")} token={token} user={user} onUpdated={(u) => { const nu = { ...(user || {}), ...u }; setUser(nu); try { localStorage.setItem("taama_client_user", JSON.stringify(nu)); } catch (_) {} }} />,
+    changepin: <ChangePin back={() => setScreen("home")} token={token} />,
     tickets: <Tickets back={() => setScreen("home")} onBook={handleBook} />,
     hotels: <Hotels back={() => setScreen("home")} onBook={handleBook} onViewDetail={handleViewDetail} />,
     vehicles: <Vehicles back={() => setScreen("home")} onBook={handleBook} onViewDetail={handleViewDetail} />,
@@ -3300,6 +3422,7 @@ function TaamaApp() {
         <div className={"dk-main " + (screen === "home" ? "" : screen === "login" ? "lg:max-w-md lg:mx-auto lg:pt-16" :
           WIDE_SCREENS.includes(screen) ? "lg:max-w-6xl lg:mx-auto lg:px-8 lg:pb-16" : "lg:max-w-3xl lg:mx-auto lg:px-8 lg:pb-16")}>
           {screens[screen]}
+          {menuOpen && token && <SideMenu onClose={() => setMenuOpen(false)} go={setScreen} onLogout={handleLogout} user={user} />}
         </div>
       </div>
     </div>
