@@ -37,7 +37,15 @@ router.post('/', requireAuth, async(req,res)=>{
     const listing=rows[0];
     if(!listing)return res.status(404).json({error:'Offre introuvable ou inactive'});
     if(!Number.isInteger(Number(listing.price_fcfa))||Number(listing.price_fcfa)<0)return res.status(400).json({error:'Prix invalide'});
-    const {rate,commission,partnerAmount}=splitAmount(listing.price_fcfa,listing.type,await getLiveCommissionRate(listing.type));
+    // Taxi : le client peut proposer son prix (entre 70 % et 150 % du prix recommandé du chauffeur)
+    let price=Number(listing.price_fcfa);
+    const offer=options&&typeof options==='object'?Math.round(Number(options.offer_fcfa)):NaN;
+    if(String(listing.type).toLowerCase()==='taxi'&&Number.isFinite(offer)&&offer>0){
+      const min=Math.round(price*0.7),max=Math.round(price*1.5);
+      if(offer<min||offer>max)return res.status(400).json({error:`Prix proposé hors limites (${min} à ${max} FCFA)`});
+      price=offer;
+    }
+    const {rate,commission,partnerAmount}=splitAmount(price,listing.type,await getLiveCommissionRate(listing.type));
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
@@ -52,11 +60,11 @@ router.post('/', requireAuth, async(req,res)=>{
       let inserted;
       for(let attempt=0;attempt<3;attempt++){
         const reference=makeReference();
-        try{ inserted=await client.query(`INSERT INTO bookings (reference,user_id,listing_id,status,price_fcfa,payment_method,passenger_name,passenger_document,contact_phone,contact_email,options,commission_rate,commission_fcfa,partner_amount_fcfa,payment_status,paid_at,payment_provider) VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'payé',now(),$5) RETURNING *`,[reference,req.user.userId,listing_id,listing.price_fcfa,payment_method||'manuel',passenger_name||null,passenger_document||null,contact_phone||null,contact_email||null,opts,rate,commission,partnerAmount]);break;}catch(e){if(e.code!=='23505'||attempt===2)throw e;}
+        try{ inserted=await client.query(`INSERT INTO bookings (reference,user_id,listing_id,status,price_fcfa,payment_method,passenger_name,passenger_document,contact_phone,contact_email,options,commission_rate,commission_fcfa,partner_amount_fcfa,payment_status,paid_at,payment_provider) VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'payé',now(),$5) RETURNING *`,[reference,req.user.userId,listing_id,price,payment_method||'manuel',passenger_name||null,passenger_document||null,contact_phone||null,contact_email||null,opts,rate,commission,partnerAmount]);break;}catch(e){if(e.code!=='23505'||attempt===2)throw e;}
       }
       // NB: pas d'API de paiement réelle branchée (prototype) — le paiement est marqué "payé" immédiatement à la création.
       // À remplacer par 'booking_pending' + webhook réel quand une vraie intégration Orange Money/Moov sera en place.
-      await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,[inserted.rows[0].id,listing.partner_id,listing.price_fcfa,`Réservation ${inserted.rows[0].reference}`]);
+      await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,[inserted.rows[0].id,listing.partner_id,price,`Réservation ${inserted.rows[0].reference}`]);
       if(fee>0){
         await client.query('UPDATE users SET activation_fee_paid_at=now() WHERE id=$1',[req.user.userId]);
         await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,[inserted.rows[0].id,fee,`Frais du code SMS d'inscription (${inserted.rows[0].reference})`]);
