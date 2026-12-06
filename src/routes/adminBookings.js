@@ -68,6 +68,43 @@ router.get("/bookings", requireAdmin, async (req, res) => {
 });
 
 // ==========================================
+// GET /admin/refunds — demandes de remboursement à traiter (sous 24 h)
+// POST /admin/bookings/:id/refunded — marquer le remboursement comme effectué
+// ==========================================
+router.get("/refunds", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT b.id, b.reference, b.price_fcfa, b.payment_method, b.payment_status, b.contact_phone, b.passenger_name,
+             b.options->>'refund_requested_at' AS refund_requested_at, b.options->>'refund_due_at' AS refund_due_at,
+             b.options->>'refund_reason' AS refund_reason, b.options->>'refunded_at' AS refunded_at,
+             u.full_name AS user_name, u.phone AS user_phone, l.title AS listing_title, p.name AS partner_name
+      FROM bookings b
+      LEFT JOIN users u ON b.user_id = u.id
+      LEFT JOIN listings l ON b.listing_id = l.id
+      LEFT JOIN partners p ON l.partner_id = p.id
+      WHERE b.options::jsonb ? 'refund_requested_at'
+      ORDER BY (b.payment_status = 'remboursé'), b.options->>'refund_due_at'`);
+    res.json({ success: true, count: rows.length, refunds: rows });
+  } catch (error) {
+    console.error("Erreur GET /admin/refunds :", error.message);
+    res.status(500).json({ success: false, error: "Impossible de récupérer les remboursements" });
+  }
+});
+
+router.post("/bookings/:id/refunded", requireAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `UPDATE bookings SET payment_status='remboursé', refund_status='effectué', refunded_at=now(), options=COALESCE(options::jsonb,'{}'::jsonb)||jsonb_build_object('refunded_at', now()::text)
+       WHERE id=$1 AND options::jsonb ? 'refund_requested_at' RETURNING id, reference, payment_status, options`, [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ success: false, error: "Aucune demande de remboursement pour cette réservation" });
+    res.json({ success: true, booking: rows[0] });
+  } catch (error) {
+    console.error("Erreur POST /admin/bookings/:id/refunded :", error.message);
+    res.status(500).json({ success: false, error: "Impossible d'enregistrer le remboursement" });
+  }
+});
+
+// ==========================================
 // GET /admin/bookings/:id
 // ==========================================
 router.get("/bookings/:id", requireAdmin, async (req, res) => {

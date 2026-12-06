@@ -2302,7 +2302,9 @@ function bookingIsDone(b) {
   return b.status === "Confirmé" && (!!b.boardedAt || (!!b.travelDate && String(b.travelDate).slice(0, 10) < today));
 }
 
-function BookingRow({ b, onReceipt, onReview }) {
+function BookingRow({ b, onReceipt, onReview, onRefund }) {
+  const canRefund = onRefund && (b.status === "En attente" || b.status === "Confirmé") && !b.boardedAt && !b.refundRequestedAt && b.paymentStatus === "payé";
+  const dueText = b.refundDueAt ? new Date(b.refundDueAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const st = STATUS_STYLE[b.status] || STATUS_STYLE["Confirmé"];
   const canOpen = b.status === "Confirmé" && onReceipt;
   return (
@@ -2321,6 +2323,14 @@ function BookingRow({ b, onReceipt, onReview }) {
           </div>
         )}
         {b.rescheduled && <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
+        {b.refundRequestedAt && (b.paymentStatus === "remboursé"
+          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#3D6B4F" }}>↩︎ Remboursé sur votre Mobile Money ✓</div>
+          : <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Remboursement en cours — au plus tard {dueText}</div>)}
+        {canRefund && (
+          <button onClick={(e) => { e.stopPropagation(); onRefund(b); }} className="text-[11px] mt-1.5 font-semibold underline" style={{ color: "#A63D2F" }}>
+            Demander un remboursement
+          </button>
+        )}
       </div>
       <div className="flex flex-col items-end gap-1">
         <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>
@@ -2336,7 +2346,7 @@ function BookingRow({ b, onReceipt, onReview }) {
   );
 }
 
-function MyBookings({ back, bookings, onReceipt, onReview }) {
+function MyBookings({ back, bookings, onReceipt, onReview, onRefund }) {
   const [filter, setFilter] = useState("À venir");
   const tabs = ["À venir", "Terminées", "Annulées"];
   const filtered = bookings.filter((b) => {
@@ -2370,7 +2380,7 @@ function MyBookings({ back, bookings, onReceipt, onReview }) {
             Aucune réservation dans cette catégorie.
           </div>
         ) : (
-          filtered.map((b, i) => <BookingRow key={b.reference || i} b={b} onReceipt={onReceipt} onReview={filter === "Terminées" ? onReview : null} />)
+          filtered.map((b, i) => <BookingRow key={b.reference || i} b={b} onReceipt={onReceipt} onReview={filter === "Terminées" ? onReview : null} onRefund={filter === "À venir" ? onRefund : null} />)
         )}
       </div>
     </div>
@@ -2404,6 +2414,19 @@ function TaamaApp() {
   const knownStatus = useRef(null);
 
   const [reviewBooking, setReviewBooking] = useState(null);
+  // Demande de remboursement : la réservation est annulée, Taama Sira rembourse sous 24 h
+  const requestRefund = async (b) => {
+    const ok = window.confirm("Demander le remboursement de " + Number(b.price || 0).toLocaleString("fr-FR") + " FCFA ?\n\nVotre réservation " + b.reference + " sera annulée et l'argent vous sera renvoyé sur votre Mobile Money dans les 24 heures.");
+    if (!ok) return;
+    try {
+      await apiCall("/bookings/" + encodeURIComponent(b.id) + "/refund-request", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({}) });
+      await loadBookings(token);
+      window.alert("Demande envoyée. Vous serez remboursé dans les 24 heures.");
+    } catch (e) {
+      window.alert(e.message || "La demande n'a pas pu être envoyée.");
+    }
+  };
+
   const loadBookings = async (authToken) => {
     if (String(authToken).startsWith("local-")) return; // session locale fictive, pas de backend à interroger
     try {
@@ -2429,6 +2452,9 @@ function TaamaApp() {
           travelDate: (b.options && b.options.travel_date) || (b.listing_metadata && b.listing_metadata.date) || null,
           travelTime: (b.options && b.options.travel_time) || (b.listing_metadata && b.listing_metadata.time) || null,
           rescheduled: !!(b.options && b.options.rescheduled_at),
+          paymentStatus: b.payment_status,
+          refundRequestedAt: (b.options && b.options.refund_requested_at) || null,
+          refundDueAt: (b.options && b.options.refund_due_at) || null,
           myRating: b.my_rating,
         }))
       );
@@ -2695,7 +2721,7 @@ function TaamaApp() {
         openBookings={() => setScreen("mybookings")}
       />
     ),
-    mybookings: <MyBookings back={() => setScreen("home")} bookings={bookings} onReceipt={openReceipt} onReview={(b) => { setReviewBooking(b); setScreen("review"); }} />,
+    mybookings: <MyBookings back={() => setScreen("home")} bookings={bookings} onReceipt={openReceipt} onReview={(b) => { setReviewBooking(b); setScreen("review"); }} onRefund={requestRefund} />,
     review: reviewBooking && <ReviewForm booking={reviewBooking} token={token} back={() => setScreen("mybookings")} onDone={() => loadBookings(token)} />,
     receipt: receipt && (
       <Confirmation
