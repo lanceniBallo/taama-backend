@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { rateLimit } = require('../middleware/security');
 const sms = require('../utils/sms');
+const whatsapp = require('../utils/whatsapp');
 
 const router = express.Router();
 const otpLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, keyFn: (req) => `${req.ip}:${req.body?.phone || ''}` });
@@ -14,8 +15,9 @@ function signUserToken(user) {
 }
 
 // ---------------------------------------------------------------------------
-// Connexion des clients par code SMS (Orange SMS API, voir utils/sms.js)
-// 1. POST /auth/request-otp { phone }            -> envoie un code à 6 chiffres (valable 5 min)
+// Connexion des clients par code, reçu au choix par SMS (Orange, utils/sms.js)
+// ou par WhatsApp (Meta WhatsApp Cloud, utils/whatsapp.js)
+// 1. POST /auth/request-otp { phone, channel: 'sms'|'whatsapp' } -> envoie un code à 6 chiffres (valable 5 min)
 // 2. POST /auth/verify-otp  { phone, code, nom, prenoms } -> vérifie et connecte
 // Le code est stocké haché ; 5 essais faux maximum par code ; 1 envoi par minute.
 // ---------------------------------------------------------------------------
@@ -42,19 +44,34 @@ function ensureOtpSchema() {
   return otpSchemaReady;
 }
 
-const simpleLoginAllowed = () => !sms.isConfigured() && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_SIMPLE_LOGIN === 'true');
+const isProd = () => process.env.NODE_ENV === 'production';
+// Canaux d'envoi du code disponibles. En test (hors production), les deux sont proposés et le code s'affiche.
+function codeChannels() {
+  const list = [];
+  if (sms.isConfigured() || !isProd()) list.push('sms');
+  if (whatsapp.isConfigured() || !isProd()) list.push('whatsapp');
+  return list;
+}
+const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured();
+const simpleLoginAllowed = () => !anyProviderConfigured() && (!isProd() || process.env.ALLOW_SIMPLE_LOGIN === 'true');
 
-// L'app client demande ici comment se connecter : « sms » (code par SMS) ou « simple » (en attendant le SMS)
+// L'app client demande ici comment se connecter :
+//   login « code » + channels ['sms','whatsapp'] : le client choisit comment recevoir son code
+//   login « simple » : en attendant qu'un canal soit configuré
 router.get('/config', (req, res) => {
-  res.json({ login: sms.isConfigured() ? 'sms' : simpleLoginAllowed() ? 'simple' : (process.env.NODE_ENV !== 'production' ? 'sms' : 'unavailable') });
+  const channels = codeChannels();
+  const login = anyProviderConfigured() ? 'code' : simpleLoginAllowed() ? 'simple' : channels.length ? 'code' : 'unavailable';
+  res.json({ login, channels: login === 'code' ? channels : [] });
 });
 
 router.post('/request-otp', otpLimit, async (req, res) => {
   const phone = normalizePhone(req.body?.phone);
   if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide' });
   if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Authentification non configurée' });
-  const isProd = process.env.NODE_ENV === 'production';
-  if (isProd && !sms.isConfigured()) return res.status(503).json({ error: "L'envoi des codes SMS n'est pas encore activé" });
+  const channel = req.body?.channel === 'whatsapp' ? 'whatsapp' : 'sms';
+  if (!codeChannels().includes(channel)) {
+    return res.status(503).json({ error: channel === 'whatsapp' ? "L'envoi du code par WhatsApp n'est pas encore activé" : "L'envoi du code par SMS n'est pas encore activé" });
+  }
 
   const code = String(crypto.randomInt(100000, 1000000));
   try {
@@ -69,17 +86,21 @@ router.post('/request-otp', otpLimit, async (req, res) => {
       ON CONFLICT (phone) DO UPDATE SET otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at, otp_attempts = 0, otp_sent_at = now()
     `, [phone, hashOtp(phone, code), new Date(Date.now() + OTP_TTL_MS)]);
 
-    const payload = { message: 'Code envoyé', phone };
-    if (sms.isConfigured()) {
+    const payload = { message: 'Code envoyé', phone, channel };
+    const provider = channel === 'whatsapp' ? whatsapp : sms;
+    if (provider.isConfigured()) {
       try {
-        await sms.sendSms(phone, `Taama Sira : votre code de connexion est ${code}. Il expire dans 5 minutes. Ne le donnez à personne.`);
+        if (channel === 'whatsapp') await whatsapp.sendOtp(phone, code);
+        else await sms.sendSms(phone, `Taama Sira : votre code de connexion est ${code}. Il expire dans 5 minutes. Ne le donnez à personne.`);
       } catch (e) {
-        console.error('envoi SMS:', e.message);
+        console.error(`envoi ${channel}:`, e.message);
         await pool.query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL, otp_sent_at = NULL WHERE phone = $1', [phone]);
-        return res.status(502).json({ error: "Le SMS n'a pas pu être envoyé. Vérifiez le numéro et réessayez." });
+        return res.status(502).json({ error: channel === 'whatsapp'
+          ? "Le message WhatsApp n'a pas pu être envoyé. Ce numéro a-t-il WhatsApp ? Essayez par SMS."
+          : "Le SMS n'a pas pu être envoyé. Vérifiez le numéro et réessayez." });
       }
     }
-    if (!isProd) payload.dev_otp = code; // en test seulement : le code est affiché
+    if (!isProd()) payload.dev_otp = code; // en test seulement : le code est affiché
     return res.json(payload);
   } catch (err) {
     console.error('request-otp:', err.message);
@@ -122,11 +143,11 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
 
 // Connexion simple (nom + prénom + téléphone), utilisée par l'app client tant
 // qu'aucun fournisseur SMS n'est branché pour les codes OTP.
-// En production, elle n'est active que si ALLOW_SIMPLE_LOGIN=true ET que les SMS ne sont pas encore configurés.
+// En production, elle n'est active que si ALLOW_SIMPLE_LOGIN=true ET qu'aucun envoi de code (SMS ou WhatsApp) n'est configuré.
 router.post('/simple-login', async (req, res) => {
   // Dès que l'envoi des SMS est configuré, cette connexion sans code est coupée automatiquement.
   if (!simpleLoginAllowed()) {
-    return res.status(410).json({ error: 'La connexion se fait maintenant par code SMS. Mettez l’application à jour (rechargez la page).' });
+    return res.status(410).json({ error: 'La connexion se fait maintenant par code (SMS ou WhatsApp). Mettez l’application à jour (rechargez la page).' });
   }
   const { nom, prenoms, phone } = req.body || {};
   if (!nom || !prenoms || !phone) return res.status(400).json({ error: 'Nom, prénom(s) et numéro de téléphone requis' });
