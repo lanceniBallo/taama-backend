@@ -1125,7 +1125,7 @@ function bookingCardHTML(b) {
         <span class="card-date">${formatDate(b.created_at)}</span>
       </div>
       ${(() => { const f = financeForBooking(b); return `<div class="card-finance"><span class="commission">Taama Sira : -${money(f.commission)} (${Math.round(f.rate*100)}%)</span><span class="net">Partenaire : ${money(f.net)}</span></div>`; })()}
-      ${b.boarded_at ? `<span class="boarded-tag">✓ Billet contrôlé ${esc(formatDate(b.boarded_at))}</span>` : ''}
+      ${b.boarded_at ? `<span class="boarded-tag">✓ Embarqué ${esc(formatDate(b.boarded_at))}</span>` : ''}
     </div>`;
 }
 
@@ -1293,7 +1293,7 @@ function openDetail(id) {
     <div class="detail-card">
       <h4>Paiement</h4>
       <div class="detail-row"><span class="label">Moyen</span><span class="value">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '—')}</span></div>
-      ${b.boarded_at ? `<div class="detail-row"><span class="label">Billet contrôlé</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
+      ${b.boarded_at ? `<div class="detail-row"><span class="label">Embarqué le</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
       <div class="detail-row"><span class="label">Payé par le client</span><span class="value">${money(b.price_fcfa)}</span></div>
       <div class="detail-row"><span class="label">Commission Taama Sira (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
       <div class="detail-row"><span class="label">Votre revenu</span><span class="value" style="color:var(--success)">${money(fin.net)}</span></div>
@@ -1570,7 +1570,7 @@ function renderStatsTab(skipFetch) {
       <div class="kpi-grid">
         <div class="kpi"><div class="k-label">Votre revenu net</div><div class="k-value">${money(net)}</div><div class="k-sub">sur ${money(gross)} encaissés</div></div>
         <div class="kpi"><div class="k-label">Réservations validées</div><div class="k-value">${ok.length}</div><div class="k-sub">${waiting} en attente</div></div>
-        <div class="kpi"><div class="k-label">Billets contrôlés aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
+        <div class="kpi"><div class="k-label">Passagers embarqués aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
         <div class="kpi"><div class="k-label">Note des clients</div><div class="k-value">${REVIEWS && REVIEWS.count ? esc(String(REVIEWS.avg).replace(".", ",")) + " / 5" : "—"}</div><div class="k-sub">${REVIEWS ? REVIEWS.count + " avis" : ""}</div></div>
       </div>
       <div class="stats-cols">
@@ -1587,7 +1587,7 @@ let scanStream = null, scanTimer = null, scanBusy = false, lastScan = "";
 function updateScanCount() {
   const today = dayKey(new Date());
   const n = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
-  $("scan-count").textContent = n + " billet" + (n > 1 ? "s" : "") + " contrôlé" + (n > 1 ? "s" : "") + " aujourd'hui";
+  $("scan-count").textContent = n + " passager" + (n > 1 ? "s" : "") + " embarqué" + (n > 1 ? "s" : "") + " aujourd'hui";
 }
 async function openScan() {
   $("scan-result").innerHTML = "";
@@ -1626,8 +1626,8 @@ async function checkTicket(code, confirm) {
     }
     const look = {
       valid:   { c: "#2E7D32", i: "✓", t: "Billet valide" },
-      boarded: { c: "#2E7D32", i: "✓", t: "Billet contrôlé — bon voyage !" },
-      already: { c: "#C77700", i: "!", t: "Billet déjà contrôlé" },
+      boarded: { c: "#2E7D32", i: "✓", t: "Embarquement confirmé — bon voyage !" },
+      already: { c: "#C77700", i: "!", t: "Déjà embarqué" },
       not_confirmed: { c: "#C77700", i: "!", t: data.error || "Réservation non validée" },
       unknown: { c: "#B33A3A", i: "✕", t: data.error || "Billet inconnu" },
       invalid: { c: "#B33A3A", i: "✕", t: data.error || "Code illisible" },
@@ -1639,9 +1639,9 @@ async function checkTicket(code, confirm) {
           <div><span>Référence</span>${esc(b.reference)}</div>
           <div><span>Client</span>${esc(b.passenger_name || "—")}</div>
           <div><span>Offre</span>${esc(b.title || "—")}</div>
-          <div><span>${b.boarded_at ? "Scanné" : "Payé"}</span>${esc(b.boarded_at ? formatDate(b.boarded_at) : money(b.price_fcfa))}</div>
+          <div><span>${b.boarded_at ? "Embarqué le" : "Payé"}</span>${esc(b.boarded_at ? formatDate(b.boarded_at) : money(b.price_fcfa))}</div>
         </div>` : ""}
-        ${data.result === "valid" ? `<button class="sr-btn" id="sr-board" style="background:#2E7D32;color:#fff">Valider l'embarquement</button>` : ""}
+        ${data.result === "valid" ? `<button class="sr-btn" id="sr-board" style="background:#2E7D32;color:#fff">Confirmer l'embarquement</button>` : ""}
         <button class="sr-btn" id="sr-next" style="background:#EEF0F3;color:var(--navy)">Billet suivant</button>
       </div>`;
     if ($("sr-board")) $("sr-board").addEventListener("click", () => checkTicket(b.reference, true));
