@@ -194,6 +194,7 @@
   .btn-action { flex:1; text-align:center; padding:13px 0; border-radius:10px; font-weight:700; font-size:13.5px; cursor:pointer; }
   .btn-reject { background:#fff; border:1.5px solid var(--danger); color: var(--danger); }
   .btn-confirm { background: var(--success); color:#fff; border:none; }
+  .brand-logo { border-radius:50%; background:#fff; object-fit:contain; flex-shrink:0; box-shadow:0 6px 18px rgba(0,0,0,.25); }
   .refund-banner { background:#F6D9D5; color:#A63D2F; font-weight:800; font-size:13px; padding:12px 14px; border-radius:12px; margin-bottom:10px; text-align:center; }
   .refund-note { background:#FFF3E0; color:#8A5A1E; font-size:12px; padding:12px 16px; margin:0 16px 16px; border-radius:10px; text-align:center; }
 
@@ -421,8 +422,13 @@
     <div class="statusbar"><span id="clock">09:41</span><span>●●●● Taama Sira</span></div>
     <div class="header">
       <a href="/app/" id="back-to-choice" aria-label="Retour au choix du profil" style="display:inline-block;color:#fff;font-size:26px;line-height:1;text-decoration:none;margin-bottom:10px">←</a>
-      <h1>Espace Partenaire</h1>
-      <p>Sélectionnez votre secteur d'activité</p>
+      <div style="display:flex;align-items:center;gap:12px">
+        <img class="brand-logo" src="icon-192.png" alt="Logo Taama Sira" style="width:52px;height:52px">
+        <div>
+          <h1 style="margin:0">Espace Partenaire</h1>
+          <p style="margin:4px 0 0">Sélectionnez votre secteur d'activité</p>
+        </div>
+      </div>
     </div>
     <div class="bogolan">
       <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
@@ -443,6 +449,7 @@
     <div class="login-wrap">
       <div class="back-link" id="login-back" style="margin-bottom:12px;">← Retour</div>
       <div class="login-header">
+        <img class="brand-logo" src="icon-192.png" alt="Logo Taama Sira" style="width:72px;height:72px;margin:0 auto 12px;display:block">
         <div class="badge" id="login-icon"></div>
         <h2>Taama Sira Partenaire</h2>
         <div class="sector" id="login-sector"></div>
@@ -461,9 +468,12 @@
   <div class="screen" id="screen-main">
     <div class="top-header">
       <div class="row">
-        <div>
-          <h3 id="main-title">Réservations</h3>
-          <div class="sector-tag" id="main-sector"></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <img class="brand-logo" src="icon-192.png" alt="Taama Sira" style="width:38px;height:38px">
+          <div>
+            <h3 id="main-title">Réservations</h3>
+            <div class="sector-tag" id="main-sector"></div>
+          </div>
         </div>
         <div class="live-dot-wrap" id="live-wrap">
           <div class="live-dot"></div><span class="live-text">En direct</span>
