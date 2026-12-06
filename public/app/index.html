@@ -546,7 +546,7 @@ function Photo({ src, fallbackColor, className, children }) {
 function Login({ onLoggedIn }) {
   const [nom, setNom] = useState("");
   const [prenoms, setPrenoms] = useState("");
-  const [phone, setPhone] = useState("+223 ");
+  const [phone, setPhone] = useState(() => { try { return localStorage.getItem("taama_last_phone") || "+223 "; } catch (_) { return "+223 "; } });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [mode, setMode] = useState(null); // "code" | "simple" | "unavailable"
@@ -562,6 +562,13 @@ function Login({ onLoggedIn }) {
   const [sentTo, setSentTo] = useState("");
   const [devCode, setDevCode] = useState(null);
   const [wait, setWait] = useState(0);
+  // Code personnel : choisi à l'inscription, puis connexion avec numéro + code (sans nouveau SMS)
+  const lastPhone = (() => { try { return localStorage.getItem("taama_last_phone") || ""; } catch (_) { return ""; } })();
+  const [tab, setTab] = useState(lastPhone ? "login" : "signup"); // "login" | "signup"
+  const [pin, setPin] = useState("");
+  const [pin2, setPin2] = useState("");
+  const [loginPin, setLoginPin] = useState("");
+  const [forgot, setForgot] = useState(false);
 
   useEffect(() => {
     apiCall("/auth/config")
@@ -583,7 +590,7 @@ function Login({ onLoggedIn }) {
       if (stop) return;
       try {
         const r = await apiCall("/auth/wa-status?sid=" + encodeURIComponent(wa.sid));
-        if (r.status === "verified" && r.token) { stop = true; onLoggedIn(r.token, r.user); return; }
+        if (r.status === "verified" && r.token) { stop = true; loggedIn(r.token, r.user); return; }
         if (r.status === "mismatch") { setWaFrom(r.wrong_from || ""); setWaState("mismatch"); return; }
         if (r.status === "expired" || r.status === "used") { setWaState("expired"); return; }
       } catch (_) {}
@@ -597,9 +604,10 @@ function Login({ onLoggedIn }) {
     via = via === "sms" ? "sms" : "whatsapp";
     setError(null);
     if (!canSubmit) { setError("Merci de remplir le nom, le(s) prénom(s) et le numéro de téléphone."); return; }
+    const pe = pinError(); if (pe) { setError(pe); return; }
     setLoading(true);
     try {
-      const data = await apiCall("/auth/wa-start", { method: "POST", body: JSON.stringify({ phone: cleanPhone, nom: nom.trim(), prenoms: prenoms.trim(), via }) });
+      const data = await apiCall("/auth/wa-start", { method: "POST", body: JSON.stringify({ phone: cleanPhone, nom: nom.trim(), prenoms: prenoms.trim(), via, pin }) });
       setWa({ ...data, via }); setSentTo(data.phone || cleanPhone); setWaState("ready"); setWaLeft(60); setStep("wa");
     } catch (e) {
       setError(e.message || "L'activation n'a pas pu démarrer. Réessayez.");
@@ -613,6 +621,24 @@ function Login({ onLoggedIn }) {
 
   const cleanPhone = phone.replace(/[\s.\-]/g, "");
   const canSubmit = nom.trim() && prenoms.trim() && cleanPhone.length > 7;
+  const pinError = () => {
+    if (!/^\d{4,6}$/.test(pin)) return "Choisissez un code personnel de 4 à 6 chiffres.";
+    if (pin !== pin2) return "Les deux codes ne sont pas identiques.";
+    return null;
+  };
+  const loggedIn = (t, u) => { try { localStorage.setItem("taama_last_phone", (u && u.phone) || cleanPhone); } catch (_) {} onLoggedIn(t, u); };
+  const pinLogin = async () => {
+    setError(null);
+    if (cleanPhone.length < 8 || !/^\d{4,6}$/.test(loginPin)) { setError("Entrez votre numéro et votre code personnel."); return; }
+    setLoading(true);
+    try {
+      const data = await apiCall("/auth/pin-login", { method: "POST", body: JSON.stringify({ phone: cleanPhone, pin: loginPin }) });
+      loggedIn(data.token, data.user);
+    } catch (e) {
+      setError(e.message || "Connexion impossible.");
+      if (/Créez votre compte/.test(e.message || "")) { setTab("signup"); setForgot(false); }
+    } finally { setLoading(false); }
+  };
 
   const sendCode = async (via) => {
     via = via || channel;
@@ -629,9 +655,10 @@ function Login({ onLoggedIn }) {
           method: "POST",
           body: JSON.stringify({ nom: nom.trim(), prenoms: prenoms.trim(), phone: cleanPhone }),
         });
-        onLoggedIn(data.token, data.user);
+        loggedIn(data.token, data.user);
         return;
       }
+      const pe = pinError(); if (pe) { setError(pe); return; }
       setChannel(via);
       const data = await apiCall("/auth/request-otp", { method: "POST", body: JSON.stringify({ phone: cleanPhone, channel: via }) });
       setSentTo(data.phone || cleanPhone);
@@ -653,9 +680,9 @@ function Login({ onLoggedIn }) {
     try {
       const data = await apiCall("/auth/verify-otp", {
         method: "POST",
-        body: JSON.stringify({ phone: sentTo, code, nom: nom.trim(), prenoms: prenoms.trim() }),
+        body: JSON.stringify({ phone: sentTo, code, nom: nom.trim(), prenoms: prenoms.trim(), pin }),
       });
-      onLoggedIn(data.token, data.user);
+      loggedIn(data.token, data.user);
     } catch (e) {
       setError(e.message || "Code invalide.");
     } finally {
@@ -678,7 +705,7 @@ function Login({ onLoggedIn }) {
       >←</button>
       <img src="icon-192.png" alt="Logo Taama Sira" className="mb-4" style={{ width: 76, height: 76, borderRadius: "50%", background: "#FFFFFF", objectFit: "contain", boxShadow: "0 10px 28px rgba(0,0,0,.35)" }} />
       <div className="mb-8">
-        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? (wa && wa.via === "sms" ? "Activation par SMS" : "Activation WhatsApp") : "Connexion"}</div>
+        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? (wa && wa.via === "sms" ? "Activation par SMS" : "Activation WhatsApp") : mode === "simple" ? "Connexion" : tab === "login" ? "Connexion" : forgot ? "Nouveau code personnel" : "Créer mon compte"}</div>
         <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
           {step === "wa" ? <>Envoyez le code ci-dessous {wa && wa.via === "sms" ? "par SMS depuis le téléphone" : "depuis le WhatsApp"} du <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
         </div>
@@ -742,11 +769,44 @@ function Login({ onLoggedIn }) {
           )}
           <button onClick={() => { setStep("form"); setError(null); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>Changer de numéro</button>
         </div>
+      ) : step === "form" && mode && mode !== "simple" && tab === "login" ? (
+        <div className="w-full flex flex-col gap-3">
+          <div className="flex rounded-xl p-1 mb-1" style={{ background: "#FFFFFF14" }}>
+            <button className="flex-1 rounded-lg py-2 text-sm font-medium" style={{ background: "#FFFFFF", color: "#1B2A4A" }}>Se connecter</button>
+            <button onClick={() => { setTab("signup"); setForgot(false); setError(null); }} className="flex-1 rounded-lg py-2 text-sm font-medium" style={{ color: "#FFFFFFcc", background: "none" }}>Créer un compte</button>
+          </div>
+          <Field label="Numéro de téléphone">{input(phone, setPhone, { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+          <Field label="Code personnel">
+            {input(loginPin, (v) => setLoginPin(v.replace(/\D/g, "").slice(0, 6)), { type: "password", inputMode: "numeric", autoComplete: "current-password", placeholder: "••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
+          </Field>
+          <button onClick={pinLogin} disabled={loading} className="rounded-xl py-3 mt-2" style={{ background: "#C08A3E", opacity: loading ? 0.7 : 1 }}>
+            <span className="text-white text-sm font-semibold">{loading ? "Connexion…" : "Se connecter"}</span>
+          </button>
+          <button onClick={() => { setTab("signup"); setForgot(true); setError(null); }} className="text-xs underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Code oublié ?</button>
+          <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>Pas encore de compte ? Touchez « Créer un compte » : votre numéro est vérifié une seule fois, ensuite vous vous connectez avec votre code.</p>
+        </div>
       ) : step === "form" ? (
         <div className="w-full flex flex-col gap-3">
+          {mode && mode !== "simple" && (
+            <div className="flex rounded-xl p-1 mb-1" style={{ background: "#FFFFFF14" }}>
+              <button onClick={() => { setTab("login"); setError(null); }} className="flex-1 rounded-lg py-2 text-sm font-medium" style={{ color: "#FFFFFFcc", background: "none" }}>Se connecter</button>
+              <button className="flex-1 rounded-lg py-2 text-sm font-medium" style={{ background: "#FFFFFF", color: "#1B2A4A" }}>{forgot ? "Code oublié" : "Créer un compte"}</button>
+            </div>
+          )}
+          {forgot && <p className="text-[11px] text-left" style={{ color: "#E8CD7A" }}>Pour choisir un nouveau code, on vérifie à nouveau votre numéro une seule fois.</p>}
           <Field label="Nom">{input(nom, setNom, { autoComplete: "family-name" })}</Field>
           <Field label="Prénom(s)">{input(prenoms, setPrenoms, { autoComplete: "given-name" })}</Field>
           <Field label="Numéro de téléphone">{input(phone, setPhone, { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+          {mode && mode !== "simple" && (
+            <>
+              <Field label="Créez votre code personnel (4 à 6 chiffres)">
+                {input(pin, (v) => setPin(v.replace(/\D/g, "").slice(0, 6)), { type: "password", inputMode: "numeric", autoComplete: "new-password", placeholder: "••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
+              </Field>
+              <Field label="Confirmez votre code">
+                {input(pin2, (v) => setPin2(v.replace(/\D/g, "").slice(0, 6)), { type: "password", inputMode: "numeric", autoComplete: "new-password", placeholder: "••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
+              </Field>
+            </>
+          )}
           {mode === "simple" || !mode ? (
             <button onClick={() => sendCode()} disabled={loading || !mode} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading || !mode ? 0.7 : 1 }}>
               <span className="text-white text-sm font-medium">{loading ? "Connexion en cours…" : "Se connecter"}</span>
@@ -779,7 +839,7 @@ function Login({ onLoggedIn }) {
           <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
             {mode === "simple" ? "" : channels.includes("wa_send") ? "Nous vérifions que ce numéro est bien le vôtre : personne ne pourra l'utiliser à votre place. " : "Un code vous est envoyé pour vérifier que ce numéro est bien le vôtre. "}
             {mode !== "simple" && smsFee > 0 && channels.includes("sms") ? `Par SMS, ${smsFee.toLocaleString("fr-FR")} FCFA sont ajoutés une seule fois à votre première réservation. ` : ""}
-            Une fois connecté, vous restez connecté sur cet appareil.
+            {mode && mode !== "simple" ? "Retenez votre code : il vous servira à vous connecter sur un autre téléphone. " : ""}Une fois connecté, vous restez connecté sur cet appareil.
           </p>
         </div>
       ) : (

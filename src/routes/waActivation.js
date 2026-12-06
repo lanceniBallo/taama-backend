@@ -19,6 +19,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const whatsapp = require('../utils/whatsapp');
 const activationFee = require('../utils/activationFee');
+const pinUtil = require('../utils/pin');
 const { rateLimit, safeEqual } = require('../middleware/security');
 
 const TTL_MIN = 10;
@@ -40,6 +41,8 @@ function ensure() {
         expires_at TIMESTAMPTZ NOT NULL,
         verified_at TIMESTAMPTZ)`);
       await pool.query(`ALTER TABLE wa_activations ADD COLUMN IF NOT EXISTS via VARCHAR(10) NOT NULL DEFAULT 'whatsapp'`);
+      await pool.query(`ALTER TABLE wa_activations ADD COLUMN IF NOT EXISTS pin_hash VARCHAR(120)`); // code personnel choisi à l'inscription
+      await pinUtil.ensure();
       await pool.query(`CREATE INDEX IF NOT EXISTS wa_activations_code ON wa_activations (code) WHERE status = 'pending'`);
     })().catch((e) => { ready = null; throw e; });
   }
@@ -71,6 +74,8 @@ auth.post('/wa-start', startLimit, async (req, res) => {
   if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide' });
   const nom = String(req.body?.nom || '').trim().slice(0, 70), prenoms = String(req.body?.prenoms || '').trim().slice(0, 70);
   if (!nom || !prenoms) return res.status(400).json({ error: 'Nom et prénom(s) requis' });
+  const pin = String(req.body?.pin || '');
+  if (!pinUtil.isValidPin(pin)) return res.status(400).json({ error: 'Choisissez un code personnel de 4 à 6 chiffres' });
   try {
     await ensure();
     await pool.query(`UPDATE wa_activations SET status = 'expired' WHERE status = 'pending' AND (expires_at < now() OR phone = $1)`, [phone]);
@@ -81,8 +86,8 @@ auth.post('/wa-start', startLimit, async (req, res) => {
       if (!clash.rows[0]) break;
     }
     const sid = crypto.randomUUID();
-    await pool.query(`INSERT INTO wa_activations (sid, phone, full_name, code, expires_at, via) VALUES ($1,$2,$3,$4, now() + interval '${TTL_MIN} minutes', $5)`,
-      [sid, phone, `${prenoms} ${nom}`, code, via]);
+    await pool.query(`INSERT INTO wa_activations (sid, phone, full_name, code, expires_at, via, pin_hash) VALUES ($1,$2,$3,$4, now() + interval '${TTL_MIN} minutes', $5, $6)`,
+      [sid, phone, `${prenoms} ${nom}`, code, via, pinUtil.hashPin(pin)]);
     const text = `Activation Taama Sira : ${code}`;
     if (via === 'sms') {
       const num = smsNumber();
@@ -109,10 +114,11 @@ auth.get('/wa-status', async (req, res) => {
     if (!used.rows[0]) return res.json({ status: 'used' });
     const channel = a.via === 'sms' ? 'sms_client' : 'whatsapp'; // aucun frais Taama : le client paie son SMS à son opérateur
     const up = await pool.query(`
-      INSERT INTO users (phone, full_name, phone_verified, activation_channel) VALUES ($1, $2, TRUE, $3)
+      INSERT INTO users (phone, full_name, phone_verified, activation_channel, pin_hash) VALUES ($1, $2, TRUE, $3, $4)
       ON CONFLICT (phone) DO UPDATE SET phone_verified = TRUE, full_name = COALESCE(EXCLUDED.full_name, users.full_name),
-        activation_channel = COALESCE(users.activation_channel, EXCLUDED.activation_channel)
-      RETURNING *`, [a.phone, a.full_name, channel]);
+        activation_channel = COALESCE(users.activation_channel, EXCLUDED.activation_channel),
+        pin_hash = COALESCE(EXCLUDED.pin_hash, users.pin_hash), pin_attempts = 0, pin_locked_until = NULL
+      RETURNING *`, [a.phone, a.full_name, channel, a.pin_hash || null]);
     const u = up.rows[0];
     return res.json({ status: 'verified', token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
   } catch (err) { console.error('wa-status:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
