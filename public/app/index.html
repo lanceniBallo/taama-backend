@@ -511,7 +511,11 @@ function Login({ onLoggedIn }) {
   const [channels, setChannels] = useState(["sms"]);
   const [channel, setChannel] = useState("sms"); // comment le code a été envoyé
   const [smsFee, setSmsFee] = useState(0); // le code par SMS est payant (WhatsApp gratuit)
-  const [step, setStep] = useState("form"); // "form" | "code"
+  const [step, setStep] = useState("form"); // "form" | "code" | "wa"
+  const [wa, setWa] = useState(null); // activation WhatsApp en cours : { sid, code, wa_link, text }
+  const [waState, setWaState] = useState("ready"); // ready | waiting | mismatch | expired
+  const [waLeft, setWaLeft] = useState(60);
+  const [waFrom, setWaFrom] = useState("");
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [devCode, setDevCode] = useState(null);
@@ -527,6 +531,41 @@ function Login({ onLoggedIn }) {
     const t = setTimeout(() => setWait(wait - 1), 1000);
     return () => clearTimeout(t);
   }, [wait]);
+
+  // Activation WhatsApp : compte à rebours d'une minute + vérification toutes les 2 secondes
+  useEffect(() => {
+    if (step !== "wa" || !wa || waState !== "waiting") return;
+    const tick = setInterval(() => setWaLeft((n) => (n > 0 ? n - 1 : 0)), 1000);
+    let stop = false;
+    const poll = async () => {
+      if (stop) return;
+      try {
+        const r = await apiCall("/auth/wa-status?sid=" + encodeURIComponent(wa.sid));
+        if (r.status === "verified" && r.token) { stop = true; onLoggedIn(r.token, r.user); return; }
+        if (r.status === "mismatch") { setWaFrom(r.wrong_from || ""); setWaState("mismatch"); return; }
+        if (r.status === "expired" || r.status === "used") { setWaState("expired"); return; }
+      } catch (_) {}
+      if (!stop) timer = setTimeout(poll, 2000);
+    };
+    let timer = setTimeout(poll, 1500);
+    return () => { stop = true; clearInterval(tick); clearTimeout(timer); };
+  }, [step, wa, waState]);
+
+  const startWhatsApp = async () => {
+    setError(null);
+    if (!canSubmit) { setError("Merci de remplir le nom, le(s) prénom(s) et le numéro de téléphone."); return; }
+    setLoading(true);
+    try {
+      const data = await apiCall("/auth/wa-start", { method: "POST", body: JSON.stringify({ phone: cleanPhone, nom: nom.trim(), prenoms: prenoms.trim() }) });
+      setWa(data); setSentTo(data.phone || cleanPhone); setWaState("ready"); setWaLeft(60); setStep("wa");
+    } catch (e) {
+      setError(e.message || "L'activation n'a pas pu démarrer. Réessayez.");
+    } finally { setLoading(false); }
+  };
+  const openWhatsApp = () => {
+    if (wa && wa.wa_link) window.open(wa.wa_link, "_blank");
+    setWaLeft(60); setWaState("waiting");
+  };
 
   const cleanPhone = phone.replace(/[\s.\-]/g, "");
   const canSubmit = nom.trim() && prenoms.trim() && cleanPhone.length > 7;
@@ -588,20 +627,66 @@ function Login({ onLoggedIn }) {
     <div className="pb-8 px-5 pt-6 flex flex-col items-center text-center">
       <button
         type="button"
-        onClick={() => (step === "code" ? (setStep("form"), setError(null)) : (window.taamaShowRoleChooser && window.taamaShowRoleChooser()))}
+        onClick={() => (step !== "form" ? (setStep("form"), setError(null)) : (window.taamaShowRoleChooser && window.taamaShowRoleChooser()))}
         aria-label="Retour"
         className="self-start mb-6"
         style={{ color: "#FFFFFF", fontSize: 26, lineHeight: 1, background: "none", border: "none", padding: "6px 4px", cursor: "pointer" }}
       >←</button>
       <div className="mb-8">
-        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : "Connexion"}</div>
+        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? "Activation WhatsApp" : "Connexion"}</div>
         <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
-          {step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
+          {step === "wa" ? <>Envoyez le code ci-dessous depuis le WhatsApp du <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : step === "code" ? <>Entrez le code à 6 chiffres envoyé par {channel === "whatsapp" ? "WhatsApp" : "SMS"} au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
         </div>
       </div>
 
       {mode === "unavailable" ? (
         <p className="text-sm" style={{ color: "#FFFFFFcc" }}>La connexion est momentanément indisponible. Réessayez un peu plus tard.</p>
+      ) : step === "wa" && wa ? (
+        <div className="w-full flex flex-col gap-3 items-center">
+          <div className="w-full rounded-2xl py-5 bg-white">
+            <div className="text-[11px] uppercase tracking-wide" style={{ color: "#8A93A6" }}>Votre code</div>
+            <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 34, letterSpacing: "0.18em", color: "#1B2A4A", fontWeight: 600 }}>{wa.code}</div>
+          </div>
+          {waState === "waiting" ? (
+            <div className="w-full flex flex-col items-center gap-2 py-2">
+              <div className="relative w-24 h-24">
+                <svg viewBox="0 0 100 100" className="w-24 h-24" style={{ transform: "rotate(-90deg)" }}>
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="#FFFFFF22" strokeWidth="8" />
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="#25D366" strokeWidth="8" strokeLinecap="round" strokeDasharray={276.5} strokeDashoffset={276.5 * (1 - waLeft / 60)} style={{ transition: "stroke-dashoffset 1s linear" }} />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center text-white" style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 22 }}>{waLeft}s</div>
+              </div>
+              <div className="text-sm text-white">{waLeft > 0 ? "Activation en cours…" : "Toujours en attente du message…"}</div>
+              <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
+                {waLeft > 0 ? "Votre compte s'active tout seul dès que Taama Sira reçoit votre message." : "Vérifiez dans WhatsApp que le message est bien parti (bouton Envoyer), puis revenez ici."}
+              </div>
+              <button onClick={openWhatsApp} className="text-xs underline mt-1" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Rouvrir WhatsApp</button>
+            </div>
+          ) : waState === "mismatch" ? (
+            <div className="w-full text-xs rounded-xl p-3" style={{ background: "#A63D2F33", color: "#FFFFFF" }}>
+              Le message est arrivé depuis un autre numéro{waFrom ? " (" + waFrom + ")" : ""}. Envoyez-le depuis le WhatsApp du <b>{sentTo}</b>, ou corrigez le numéro.
+              <button onClick={startWhatsApp} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Recommencer</button>
+            </div>
+          ) : waState === "expired" ? (
+            <div className="w-full text-xs rounded-xl p-3" style={{ background: "#FFFFFF14", color: "#FFFFFF" }}>
+              Ce code a expiré.
+              <button onClick={startWhatsApp} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Obtenir un nouveau code</button>
+            </div>
+          ) : (
+            <>
+              <button onClick={openWhatsApp} className="w-full rounded-xl py-3" style={{ background: "#1F8A4C" }}>
+                <span className="text-white text-sm font-medium">💬 Ouvrir WhatsApp et envoyer</span>
+              </button>
+              <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>Le message est déjà écrit : appuyez simplement sur Envoyer dans WhatsApp, puis revenez ici.</div>
+            </>
+          )}
+          {channels.includes("sms") && (
+            <button onClick={() => { setStep("form"); sendCode("sms"); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>
+              Pas de WhatsApp ? Recevoir un code par SMS{smsFee > 0 ? ` (${smsFee.toLocaleString("fr-FR")} FCFA)` : ""}
+            </button>
+          )}
+          <button onClick={() => { setStep("form"); setError(null); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>Changer de numéro</button>
+        </div>
       ) : step === "form" ? (
         <div className="w-full flex flex-col gap-3">
           <Field label="Nom">{input(nom, setNom, { autoComplete: "family-name" })}</Field>
@@ -613,7 +698,12 @@ function Login({ onLoggedIn }) {
             </button>
           ) : (
             <>
-              {channels.length > 1 && <div className="text-xs mt-2" style={{ color: "#FFFFFFcc" }}>Recevoir mon code par :</div>}
+              {channels.length > 1 && <div className="text-xs mt-2" style={{ color: "#FFFFFFcc" }}>{channels.includes("wa_send") ? "Activer mon compte :" : "Recevoir mon code par :"}</div>}
+              {channels.includes("wa_send") && (
+                <button onClick={startWhatsApp} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
+                  <span className="text-white text-sm font-medium">{loading ? "Préparation…" : <>💬 Activer avec WhatsApp{smsFee > 0 && channels.includes("sms") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
+                </button>
+              )}
               {channels.includes("whatsapp") && (
                 <button onClick={() => sendCode("whatsapp")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
                   <span className="text-white text-sm font-medium">{loading && channel === "whatsapp" ? "Envoi du code…" : <>💬 WhatsApp{smsFee > 0 && channels.includes("sms") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
@@ -621,13 +711,13 @@ function Login({ onLoggedIn }) {
               )}
               {channels.includes("sms") && (
                 <button onClick={() => sendCode("sms")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
-                  <span className="text-white text-sm font-medium">{loading && channel === "sms" ? "Envoi du code…" : <>✉️ SMS{smsFee > 0 ? <span className="opacity-80"> · {smsFee.toLocaleString("fr-FR")} FCFA</span> : null}</>}</span>
+                  <span className="text-white text-sm font-medium">{loading && channel === "sms" ? "Envoi du code…" : <>✉️ {channels.includes("wa_send") ? "Code par SMS" : "SMS"}{smsFee > 0 ? <span className="opacity-80"> · {smsFee.toLocaleString("fr-FR")} FCFA</span> : null}</>}</span>
                 </button>
               )}
             </>
           )}
           <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
-            {mode === "simple" ? "" : "Un code vous est envoyé pour vérifier que ce numéro est bien le vôtre. "}
+            {mode === "simple" ? "" : channels.includes("wa_send") ? "Nous vérifions que ce numéro est bien le vôtre : personne ne pourra l'utiliser à votre place. " : "Un code vous est envoyé pour vérifier que ce numéro est bien le vôtre. "}
             {mode !== "simple" && smsFee > 0 && channels.includes("sms") ? `Par SMS, ${smsFee.toLocaleString("fr-FR")} FCFA sont ajoutés une seule fois à votre première réservation. ` : ""}
             Une fois connecté, vous restez connecté sur cet appareil.
           </p>

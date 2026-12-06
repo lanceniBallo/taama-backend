@@ -53,7 +53,7 @@ function codeChannels() {
   if (whatsapp.isConfigured() || !isProd()) list.push('whatsapp');
   return list;
 }
-const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured();
+const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured() || whatsapp.isReceiveConfigured();
 const simpleLoginAllowed = () => !anyProviderConfigured() && (!isProd() || process.env.ALLOW_SIMPLE_LOGIN === 'true');
 
 // L'app client demande ici comment se connecter :
@@ -63,7 +63,10 @@ router.get('/config', async (req, res) => {
   const channels = codeChannels();
   const login = anyProviderConfigured() ? 'code' : simpleLoginAllowed() ? 'simple' : channels.length ? 'code' : 'unavailable';
   const smsFee = await activationFee.getFee().catch(() => 0); // frais si le code d'inscription est envoyé par SMS
-  res.json({ login, channels: login === 'code' ? channels : [], sms_fee_fcfa: smsFee });
+  // « wa_send » : le client envoie lui-même le code sur le WhatsApp de Taama Sira (gratuit, recommandé)
+  let list = login === 'code' ? channels : [];
+  if (whatsapp.isReceiveConfigured() || (!isProd() && login === 'code')) list = ['wa_send', ...list.filter((c) => c !== 'whatsapp')];
+  res.json({ login, channels: list, sms_fee_fcfa: smsFee });
 });
 
 router.post('/request-otp', otpLimit, async (req, res) => {
