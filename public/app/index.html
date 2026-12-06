@@ -269,6 +269,8 @@ async function fetchListings(type) {
       // champs billets/transport
       company: l.title,
       depart: [m.date ? new Date(m.date + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "", m.time].filter(Boolean).join(" · "),
+      dateIso: /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : null,
+      timeHHMM: /^\d{2}:\d{2}$/.test(m.time || "") ? m.time : null,
       arrive: "",
       dep: m.departure || "",
       dest: m.destination || "",
@@ -975,6 +977,7 @@ function Tickets({ back, onBook }) {
                       flightNo: r.flightNo,
                       baggage: r.baggage,
                       from, to, date, depart: r.depart, arrive: r.arrive,
+                      travelDate: isRoundTrip ? date : (r.dateIso || date), travelTime: isRoundTrip ? null : r.timeHHMM,
                     })}
                     className="text-xs mt-1"
                     style={{ color: "#1B2A4A" }}
@@ -2312,6 +2315,12 @@ function BookingRow({ b, onReceipt, onReview }) {
       <div className="flex-1">
         <div className="text-sm font-medium" style={{ color: "#1B2A4A" }}>{b.title}</div>
         <div className="text-xs text-black/40">{b.subtitle}</div>
+        {b.travelDate && /^\d{4}-\d{2}-\d{2}$/.test(b.travelDate) && b.status !== "Rejeté" && b.status !== "Annulé" && (
+          <div className="text-[11px] mt-1 font-medium" style={{ color: "#1B2A4A" }}>
+            🕒 Départ : {new Date(b.travelDate + "T00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}{b.travelTime ? " à " + b.travelTime : ""}
+          </div>
+        )}
+        {b.rescheduled && <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
       </div>
       <div className="flex flex-col items-end gap-1">
         <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>
@@ -2418,6 +2427,8 @@ function TaamaApp() {
           id: b.id,
           boardedAt: b.boarded_at,
           travelDate: (b.options && b.options.travel_date) || (b.listing_metadata && b.listing_metadata.date) || null,
+          travelTime: (b.options && b.options.travel_time) || (b.listing_metadata && b.listing_metadata.time) || null,
+          rescheduled: !!(b.options && b.options.rescheduled_at),
           myRating: b.my_rating,
         }))
       );
@@ -2540,7 +2551,7 @@ function TaamaApp() {
         passenger_document: (passengerInfo && passengerInfo.docType) ? `${passengerInfo.docType} · ${passengerInfo.docNumero}` : null,
         contact_phone: contactInfo ? contactInfo.telephone : null,
         contact_email: contactInfo ? contactInfo.email : null,
-        options: { ...(tripOptionsState || {}), travel_date: checkoutItem.date || null },
+        options: { ...(tripOptionsState || {}), travel_date: checkoutItem.travelDate || checkoutItem.date || null, travel_time: checkoutItem.travelTime || null },
       }),
     });
 
@@ -2592,7 +2603,7 @@ function TaamaApp() {
         title: b.title, subtitle: b.subtitle, icon: b.icon, accent: b.accent || "#C08A3E",
         price: Number(b.price || 0).toLocaleString("fr-FR") + " FCFA",
         city: m.city, zone: m.address || m.zone,
-        from: m.departure || m.from, to: m.destination || m.to, date: m.date, depart: m.time, arrive: m.arrival,
+        from: m.departure || m.from, to: m.destination || m.to, date: (() => { const d = b.travelDate || m.date; return /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? new Date(d + "T00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : d; })(), depart: b.travelTime || m.time, arrive: m.arrival,
         flightNo: m.flight_no || m.flightNo, driver: m.driver,
       },
       reference: b.reference,

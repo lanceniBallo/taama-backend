@@ -7,10 +7,24 @@ const { ensureFeatureTables } = require('../utils/features');
 const router = express.Router();
 router.use(requirePartner);
 
+// Départ prévu d'une réservation : date et heure reprogrammées, sinon celles de l'offre
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+function departureOf(b) {
+  const o = b.options || {}, m = b.listing_metadata || {};
+  const date = ISO_DATE.test(o.travel_date || '') ? o.travel_date : (ISO_DATE.test(m.date || '') ? m.date : null);
+  const time = HHMM.test(o.travel_time || '') ? o.travel_time : (HHMM.test(m.time || '') ? m.time : null);
+  return { date, time };
+}
+// Date du jour à Bamako (UTC+0)
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const frDay = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const departLabel = (d) => [d.date ? frDay(d.date) : null, d.time].filter(Boolean).join(' à ');
+
 router.get('/bookings', async (req, res) => {
   try {
-    const result = await pool.query(`SELECT b.*, l.title,l.subtitle,l.type FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.partner_id=$1 ORDER BY b.created_at DESC`, [req.partnerId]);
-    return res.json(result.rows);
+    const result = await pool.query(`SELECT b.*, l.title,l.subtitle,l.type, l.metadata AS listing_metadata FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE l.partner_id=$1 ORDER BY b.created_at DESC`, [req.partnerId]);
+    return res.json(result.rows.map(b => ({ ...b, departure: departureOf(b) })));
   } catch (err) { console.error(err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
 });
 
@@ -23,11 +37,15 @@ router.post('/bookings/scan', async (req, res) => {
   if (!/^[A-Z0-9-]{4,30}$/.test(code)) return res.status(400).json({ result: 'invalid', error: 'Code illisible' });
   try {
     await ensureFeatureTables();
-    const { rows } = await pool.query(`SELECT b.*, l.title, l.subtitle, l.type FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE UPPER(b.reference)=$1 AND l.partner_id=$2`, [code, req.partnerId]);
-    const b = rows[0];
+    const { rows } = await pool.query(`SELECT b.*, l.title, l.subtitle, l.type, l.metadata AS listing_metadata FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE UPPER(b.reference)=$1 AND l.partner_id=$2`, [code, req.partnerId]);
+    const b = rows[0] ? { ...rows[0], departure: departureOf(rows[0]) } : null;
     if (!b) return res.json({ result: 'unknown', error: 'Billet inconnu pour votre compagnie' });
     if (b.status !== 'Confirmé') return res.json({ result: 'not_confirmed', booking: b, error: b.status === 'En attente' ? 'Réservation pas encore validée' : 'Réservation ' + String(b.status).toLowerCase() });
     if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Déjà embarqué' });
+    // Respect des horaires : l'embarquement se fait le jour du départ prévu
+    const d = b.departure, today = todayIso();
+    if (d.date && d.date < today) return res.json({ result: 'missed', booking: b, error: `Départ du ${departLabel(d)} passé — reprogrammez le voyage` });
+    if (d.date && d.date > today) return res.json({ result: 'not_today', booking: b, error: `Billet pour le ${departLabel(d)}` });
     if (req.body?.confirm) {
       const up = await pool.query(`UPDATE bookings SET boarded_at=now() WHERE id=$1 AND boarded_at IS NULL RETURNING *`, [b.id]);
       return res.json({ result: 'boarded', booking: { ...b, ...(up.rows[0] || {}) } });
@@ -44,6 +62,34 @@ router.get('/reviews', async (req, res) => {
     const last = await pool.query(`SELECT r.rating, r.tags, r.comment, r.created_at, b.reference FROM reviews r JOIN bookings b ON b.id=r.booking_id WHERE r.partner_id=$1 ORDER BY r.created_at DESC LIMIT 20`, [req.partnerId]);
     return res.json({ avg: sum.rows[0].avg, count: sum.rows[0].count, reviews: last.rows });
   } catch (err) { console.error('reviews:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+});
+
+// Reprogrammer un voyage (client absent au départ) : nouvelle date et heure
+router.patch('/bookings/:id/reschedule', async (req, res) => {
+  const date = String(req.body?.date || '').trim();
+  const time = String(req.body?.time || '').trim();
+  if (!ISO_DATE.test(date) || isNaN(new Date(date + 'T00:00:00Z'))) return res.status(400).json({ error: 'Date invalide' });
+  if (time && !HHMM.test(time)) return res.status(400).json({ error: 'Heure invalide (format HH:MM)' });
+  if (date < todayIso()) return res.status(400).json({ error: 'La nouvelle date ne peut pas être passée' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(`SELECT b.*, l.title AS listing_title, l.metadata AS listing_metadata FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=$1 AND l.partner_id=$2 FOR UPDATE OF b`, [req.params.id, req.partnerId]);
+    const b = rows[0];
+    if (!b) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Réservation introuvable pour ce partenaire' }); }
+    if (b.status !== 'Confirmé') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Seule une réservation confirmée peut être reprogrammée' }); }
+    if (b.boarded_at) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Le client a déjà embarqué' }); }
+    const before = departureOf(b);
+    const newTime = time || before.time || null;
+    const patch = { travel_date: date, travel_time: newTime, rescheduled_at: new Date().toISOString(), rescheduled_from: before };
+    const up = await client.query(`UPDATE bookings SET options = COALESCE(options::jsonb,'{}'::jsonb) || $1::jsonb WHERE id=$2 RETURNING *`, [JSON.stringify(patch), b.id]);
+    await client.query('COMMIT');
+    const after = { date, time: newTime };
+    notifyUser(b.user_id, { title: 'Voyage reprogrammé 🗓️', body: `${b.listing_title} · ${b.reference} — nouveau départ le ${departLabel(after)}.`, url: `/app/?recu=${b.reference}`, tag: b.reference });
+    const out = { ...up.rows[0], listing_metadata: b.listing_metadata };
+    return res.json({ ...out, departure: departureOf(out) });
+  } catch (err) { await client.query('ROLLBACK').catch(() => {}); console.error('reschedule:', err.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+  finally { client.release(); }
 });
 
 router.patch('/bookings/:id/confirm', (req,res) => updateBookingStatus(req,res,'Confirmé'));

@@ -320,6 +320,12 @@
   .scan-result .sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #EEF0F3; font-size: 13px; color: var(--navy); }
   .scan-result .sr-grid span { display: block; color: #6B7690; font-size: 11px; }
   .scan-result .sr-btn { margin-top: 14px; width: 100%; border: none; border-radius: 12px; padding: 14px 0; font-weight: 800; font-size: 15px; cursor: pointer; }
+  .card-depart { margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--navy); }
+  .card-depart.past { color: #B33A3A; }
+  .resched-tag { display: inline-block; margin: 6px 6px 0 0; font-size: 10.5px; font-weight: 800; color: #8A4B00; background: #FCE9CC; padding: 3px 8px; border-radius: 10px; }
+  .resched-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .resched-form input { border: 1px solid #ddd; border-radius: 10px; padding: 11px; font-size: 15px; font-family: inherit; min-width: 0; }
+  .resched-form .btn-action { grid-column: 1 / -1; }
   .boarded-tag { display: inline-block; margin-top: 6px; font-size: 10.5px; font-weight: 800; color: #1E6B2C; background: #D8EFDB; padding: 3px 8px; border-radius: 10px; }
 
   /* =============== VERSION ORDINATEUR (écran large) =============== */
@@ -734,6 +740,14 @@ function statusClass(status) {
   if (s.includes("annul")) return "cancelled";
   return "paid";
 }
+// Départ prévu (date AAAA-MM-JJ + heure HH:MM) en texte : « ven. 7 déc. à 07:00 »
+function formatDepart(d) {
+  if (!d || (!d.date && !d.time)) return "";
+  let day = "";
+  if (d.date) { try { day = new Date(d.date + "T00:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { day = d.date; } }
+  return [day, d.time].filter(Boolean).join(" à ");
+}
+const todayIsoUTC = () => new Date().toISOString().slice(0, 10);
 function formatDate(iso) {
   try {
     return new Date(iso).toLocaleString('fr-FR', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
@@ -1120,6 +1134,8 @@ function bookingCardHTML(b) {
         <span class="status-pill ${cls}">${esc(label)}</span>
       </div>
       <div class="card-route">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '')}</div>
+      ${(() => { const t = formatDepart(b.departure); if (!t) return ''; const past = b.departure.date && b.departure.date < todayIsoUTC() && !b.boarded_at && b.status === 'Confirmé'; return `<div class="card-depart${past ? ' past' : ''}">🕒 Départ : ${esc(t)}${past ? ' — absent ?' : ''}</div>`; })()}
+      ${b.options && b.options.rescheduled_at ? `<span class="resched-tag">🗓️ Reprogrammé</span>` : ''}
       <div class="card-bottom">
         <span class="card-amount">${money(b.price_fcfa)}</span>
         <span class="card-date">${formatDate(b.created_at)}</span>
@@ -1280,7 +1296,15 @@ function openDetail(id) {
   $("detail-amount").textContent = money(b.price_fcfa);
   $("detail-net").textContent = "dont " + money(fin.net) + " pour vous";
   const tel = b.contact_phone ? String(b.contact_phone).replace(/[^\d+]/g, "") : "";
+  const dep = formatDepart(b.departure);
+  const was = b.options && b.options.rescheduled_from ? formatDepart(b.options.rescheduled_from) : "";
   $("detail-body").innerHTML = `
+    ${dep ? `
+    <div class="detail-card">
+      <h4>Voyage</h4>
+      <div class="detail-row"><span class="label">Départ prévu</span><span class="value">${esc(dep)}</span></div>
+      ${was ? `<div class="detail-row"><span class="label">Départ initial</span><span class="value" style="text-decoration:line-through;color:#999">${esc(was)}</span></div>` : ''}
+    </div>` : ''}
     ${(b.passenger_name || b.contact_phone || b.contact_email) ? `
     <div class="detail-card">
       <h4>Client</h4>
@@ -1298,10 +1322,10 @@ function openDetail(id) {
       <div class="detail-row"><span class="label">Commission Taama Sira (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
       <div class="detail-row"><span class="label">Votre revenu</span><span class="value" style="color:var(--success)">${money(fin.net)}</span></div>
     </div>
-    ${(b.options && Object.keys(b.options).some(k => b.options[k])) ? `
+    ${(b.options && Object.keys(b.options).some(k => OPTION_LABELS[k] && b.options[k])) ? `
     <div class="detail-card">
       <h4>Options choisies</h4>
-      ${Object.entries(b.options).filter(([k,v]) => v).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
+      ${Object.entries(b.options).filter(([k,v]) => v && OPTION_LABELS[k]).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
     </div>` : ''}
   `;
 
@@ -1315,6 +1339,21 @@ function openDetail(id) {
       </div>`;
     $("btn-confirm").addEventListener("click", () => decideBooking(b, "confirmed"));
     $("btn-reject").addEventListener("click", () => decideBooking(b, "rejected"));
+  } else if (cls === "confirmed" && !b.boarded_at) {
+    const d = b.departure || {};
+    const minDate = todayIsoUTC();
+    actionsEl.innerHTML = `
+      <div class="btn-action btn-confirm" id="btn-resched-open" style="background:#FCE9CC;color:#8A4B00">🗓️ Reprogrammer le voyage</div>
+      <div id="resched-box" hidden>
+        <div style="font-size:13px;color:#C9D3E6;margin:10px 4px 0">Client absent ? Choisissez le nouveau jour et l'heure de départ. Le client est prévenu sur son téléphone.</div>
+        <div class="resched-form">
+          <input type="date" id="resched-date" min="${minDate}" value="${esc(d.date && d.date >= minDate ? d.date : minDate)}">
+          <input type="time" id="resched-time" value="${esc(d.time || '')}">
+          <div class="btn-action btn-confirm" id="btn-resched-save">Enregistrer le nouveau départ</div>
+        </div>
+      </div>`;
+    $("btn-resched-open").addEventListener("click", () => { $("resched-box").hidden = false; $("btn-resched-open").hidden = true; });
+    $("btn-resched-save").addEventListener("click", () => rescheduleBooking(b, $("resched-date").value, $("resched-time").value));
   } else if (cls === "rejected") {
     actionsEl.innerHTML = `<div class="refund-note">Remboursement Mobile Money initié automatiquement pour ce client.</div>`;
   } else {
@@ -1322,6 +1361,25 @@ function openDetail(id) {
   }
 
   showScreen("screen-detail");
+}
+
+async function rescheduleBooking(b, date, time) {
+  if (!date) { toast("Choisissez une date"); return; }
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/${encodeURIComponent(b.id)}/reschedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ date, time }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "échec");
+    const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+    if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], ...data };
+    toast("Voyage reprogrammé : " + formatDepart(data.departure));
+    openDetail(b.id);
+  } catch (err) {
+    toast("Erreur : " + err.message);
+  }
 }
 
 async function decideBooking(b, newStatus) {
@@ -1629,6 +1687,8 @@ async function checkTicket(code, confirm) {
       boarded: { c: "#2E7D32", i: "✓", t: "Embarquement confirmé — bon voyage !" },
       already: { c: "#C77700", i: "!", t: "Déjà embarqué" },
       not_confirmed: { c: "#C77700", i: "!", t: data.error || "Réservation non validée" },
+      missed:    { c: "#B33A3A", i: "!", t: data.error || "Départ passé" },
+      not_today: { c: "#C77700", i: "!", t: data.error || "Ce billet n'est pas pour aujourd'hui" },
       unknown: { c: "#B33A3A", i: "✕", t: data.error || "Billet inconnu" },
       invalid: { c: "#B33A3A", i: "✕", t: data.error || "Code illisible" },
     }[data.result] || { c: "#B33A3A", i: "✕", t: data.error || "Erreur, réessayez" };
@@ -1639,12 +1699,19 @@ async function checkTicket(code, confirm) {
           <div><span>Référence</span>${esc(b.reference)}</div>
           <div><span>Client</span>${esc(b.passenger_name || "—")}</div>
           <div><span>Offre</span>${esc(b.title || "—")}</div>
+          ${formatDepart(b.departure) ? `<div><span>Départ</span>${esc(formatDepart(b.departure))}</div>` : ""}
           <div><span>${b.boarded_at ? "Embarqué le" : "Payé"}</span>${esc(b.boarded_at ? formatDate(b.boarded_at) : money(b.price_fcfa))}</div>
         </div>` : ""}
+        ${data.result === "missed" ? `<button class="sr-btn" id="sr-resched" style="background:#FCE9CC;color:#8A4B00">🗓️ Reprogrammer ce voyage</button>` : ""}
         ${data.result === "valid" ? `<button class="sr-btn" id="sr-board" style="background:#2E7D32;color:#fff">Confirmer l'embarquement</button>` : ""}
         <button class="sr-btn" id="sr-next" style="background:#EEF0F3;color:var(--navy)">Billet suivant</button>
       </div>`;
     if ($("sr-board")) $("sr-board").addEventListener("click", () => checkTicket(b.reference, true));
+    if ($("sr-resched")) $("sr-resched").addEventListener("click", async () => {
+      if (!BOOKINGS.some(x => String(x.id) === String(b.id))) await fetchBookings();
+      closeScan(); openDetail(b.id);
+      if ($("btn-resched-open")) $("btn-resched-open").click();
+    });
     $("sr-next").addEventListener("click", () => { box.innerHTML = ""; lastScan = ""; $("scan-input").value = ""; });
   } catch (e) {
     box.innerHTML = `<div class="scan-result" style="color:#B33A3A">Pas de connexion. Réessayez.</div>`;
