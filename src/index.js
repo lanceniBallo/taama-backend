@@ -23,7 +23,7 @@ const {rateLimit}=require('./middleware/security');
 const app=express();
 const allowedOrigins=(process.env.CORS_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
 app.use(cors({origin(origin,cb){if(!origin||allowedOrigins.length===0||allowedOrigins.includes(origin))return cb(null,true);return cb(new Error('Origin non autorisée'));}}));
-app.use(express.json({limit:'1mb'}));
+app.use(express.json({limit:'1mb',verify:(req,res,buf)=>{if(req.originalUrl.startsWith('/webhooks/'))req.rawBody=buf;}})); // corps brut gardé pour vérifier la signature Meta
 app.use(rateLimit({windowMs:60_000,max:300}));
 app.disable('x-powered-by');
 
@@ -67,6 +67,9 @@ app.get('/.well-known/assetlinks.json',(req,res)=>{
 });
 
 app.get('/health',(req,res)=>res.json({status:'ok',service:'taama-api'}));
+const waActivation=require('./routes/waActivation');
+app.use('/auth',waActivation.auth); // activation du compte en envoyant un code sur WhatsApp
+app.use('/webhooks',waActivation.hooks);
 app.use('/auth',authRoutes);
 app.use('/listings',listingsRoutes);
 app.use('/bookings',bookingsRoutes);

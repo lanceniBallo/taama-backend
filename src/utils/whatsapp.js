@@ -10,6 +10,27 @@ function isConfigured() {
   return !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
 }
 
+// Activation « le client envoie le code » : il faut le numéro WhatsApp public de Taama Sira
+// (WHATSAPP_BUSINESS_NUMBER, ex. 22370000000) et le webhook Meta (WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET).
+function isReceiveConfigured() {
+  return !!(process.env.WHATSAPP_BUSINESS_NUMBER && process.env.WHATSAPP_VERIFY_TOKEN && process.env.WHATSAPP_APP_SECRET);
+}
+const businessNumber = () => String(process.env.WHATSAPP_BUSINESS_NUMBER || '').replace(/\D/g, '');
+
+// Réponse texte libre (gratuite dans les 24 h qui suivent un message du client). Ne lève jamais d'erreur.
+async function sendText(phone, text) {
+  if (!isConfigured()) return false;
+  try {
+    const url = `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(process.env.WHATSAPP_PHONE_NUMBER_ID)}/messages`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: String(phone).replace(/\D/g, ''), type: 'text', text: { body: text } }),
+    });
+    return res.ok;
+  } catch (e) { console.error('whatsapp sendText:', e.message); return false; }
+}
+
 // phone : +223XXXXXXXX ; code : 6 chiffres
 async function sendOtp(phone, code) {
   if (!isConfigured()) throw new Error('WhatsApp non configuré');
@@ -37,4 +58,4 @@ async function sendOtp(phone, code) {
   return true;
 }
 
-module.exports = { isConfigured, sendOtp };
+module.exports = { isConfigured, sendOtp, isReceiveConfigured, businessNumber, sendText };
