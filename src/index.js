@@ -56,9 +56,12 @@ app.get('/supprimer-compte',(req,res)=>res.sendFile(path.join(legalDir,'supprime
 // Sur Railway, ajouter les variables :
 //   ANDROID_PACKAGE_NAME = com.taamasira.app
 //   ANDROID_SHA256       = empreinte(s) SHA-256 donnée(s) par Google Play (séparées par des virgules)
+// Par défaut : l'empreinte publique de la clé de l'appli Android Taama Sira (PWABuilder, déc. 2026).
+// Quand Google Play signera l'appli, ajouter aussi son empreinte (Play Console > Intégrité de l'appli).
+const ANDROID_DEFAULT_SHA256='12:7E:B0:AA:7D:B2:C7:44:76:4B:83:12:6B:B0:85:97:32:CC:1A:DF:03:AE:A8:53:2E:FF:0B:36:4D:2C:D1:AC';
 app.get('/.well-known/assetlinks.json',(req,res)=>{
-  const pkg=(process.env.ANDROID_PACKAGE_NAME||'').trim();
-  const prints=(process.env.ANDROID_SHA256||'').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  const pkg=(process.env.ANDROID_PACKAGE_NAME||'com.taamasira.app').trim();
+  const prints=[...new Set([ANDROID_DEFAULT_SHA256,...(process.env.ANDROID_SHA256||'').split(',')].map(s=>s.trim().toUpperCase()).filter(Boolean))];
   if(!pkg||prints.length===0)return res.json([]);
   res.json([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:pkg,sha256_cert_fingerprints:prints}}]);
 });
