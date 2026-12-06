@@ -1952,7 +1952,10 @@ function TripRecap({ item, passenger, contact, options, back, onNext }) {
   );
 }
 
-function Checkout({ item, back, onPay, user }) {
+function Checkout({ item, back, onPay, user, activationFee = 0 }) {
+  const basePrice = Number(item.priceRaw || parsePriceFcfa(item.price) || 0);
+  const fee = Number(activationFee || 0);
+  const totalLabel = fee > 0 ? (basePrice + fee).toLocaleString("fr-FR") + " FCFA" : item.price;
   const [method, setMethod] = useState("orange");
   const [payWith, setPayWith] = useState("compte"); // "compte" | "autre"
   const [phone, setPhone] = useState("");
@@ -1998,6 +2001,14 @@ function Checkout({ item, back, onPay, user }) {
             <div className="text-white text-xl mt-3" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.price}</div>
           </div>
         </div>
+        {fee > 0 && (
+          <div className="bg-white rounded-xl p-4 mt-3 text-xs flex flex-col gap-1.5" style={{ color: "#1B2A4A" }}>
+            <div className="flex justify-between"><span>{item.title}</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.price}</span></div>
+            <div className="flex justify-between"><span>Activation du profil <span className="text-black/40">(une seule fois)</span></span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fee.toLocaleString("fr-FR")} FCFA</span></div>
+            <div className="flex justify-between pt-1.5 mt-0.5 font-semibold" style={{ borderTop: "1px solid #0000000f" }}><span>Total à payer</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{totalLabel}</span></div>
+            <div className="text-[10px] text-black/40 leading-snug">Frais payés une seule fois, à votre première réservation, pour le code de connexion par SMS ou WhatsApp. Non remboursables.</div>
+          </div>
+        )}
       </div>
 
       <div className="px-5 mt-6">
@@ -2078,7 +2089,7 @@ function Checkout({ item, back, onPay, user }) {
           style={{ background: item.accent, opacity: paying ? 0.7 : 1 }}
         >
           <span className="text-white text-sm font-medium">
-            {paying ? "Traitement en cours…" : `Payer ${item.price}`}
+            {paying ? "Traitement en cours…" : `Payer ${totalLabel}`}
           </span>
         </button>
       </div>
@@ -2091,7 +2102,7 @@ function Checkout({ item, back, onPay, user }) {
             </div>
             <div className="text-xl text-white" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Confirmez sur votre téléphone</div>
             <div className="text-sm leading-relaxed" style={{ color: "#C9D1E0" }}>
-              Une demande de paiement {current.label} de {item.price} a été envoyée{payWith === "autre" && phone ? " au " + phone : (user && user.phone ? " au " + user.phone : "")}. Validez-la avec votre code secret.
+              Une demande de paiement {current.label} de {totalLabel} a été envoyée{payWith === "autre" && phone ? " au " + phone : (user && user.phone ? " au " + user.phone : "")}. Validez-la avec votre code secret.
             </div>
             <div className="text-xs" style={{ color: "#9AA6BD" }}>Aucune fenêtre ? Ouvrez votre menu ou votre application {current.label}, rubrique paiements en attente.</div>
             <button onClick={() => setWaiting(false)} className="mt-2 text-sm px-5 py-2.5 rounded-xl border" style={{ borderColor: "#FFFFFF40", color: "#FFFFFF" }}>
@@ -2492,6 +2503,7 @@ function TaamaApp() {
   const [contactInfo, setContactInfo] = useState(null);
   const [tripOptionsState, setTripOptionsState] = useState({});
   const [finalTotal, setFinalTotal] = useState(null);
+  const [activationFee, setActivationFee] = useState(0);
   const [detailItem, setDetailItem] = useState(null);
   const [detailOrigin, setDetailOrigin] = useState("home");
   const [lastReference, setLastReference] = useState(null);
@@ -2516,6 +2528,10 @@ function TaamaApp() {
 
   const loadBookings = async (authToken) => {
     if (String(authToken).startsWith("local-")) return; // session locale fictive, pas de backend à interroger
+    // Frais d'activation du profil encore dus (une seule fois, sur la 1re réservation)
+    apiCall("/bookings/activation-fee", { headers: { Authorization: "Bearer " + authToken } })
+      .then((r) => setActivationFee(Number(r.fee_fcfa || 0)))
+      .catch(() => {});
     try {
       const data = await apiCall("/bookings", {
         headers: { Authorization: "Bearer " + authToken },
@@ -2543,6 +2559,7 @@ function TaamaApp() {
           refundRequestedAt: (b.options && b.options.refund_requested_at) || null,
           refundDueAt: (b.options && b.options.refund_due_at) || null,
           refundStatus: b.refund_status || null,
+          activationFee: Number((b.options && b.options.activation_fee_fcfa) || 0),
           refundRefuseReason: (b.options && b.options.refund_refuse_reason) || null,
           myRating: b.my_rating,
         }))
@@ -2678,6 +2695,8 @@ function TaamaApp() {
     } catch (_) {}
 
     setLastReference(booking.reference);
+    const feePaid = Number((booking.options && booking.options.activation_fee_fcfa) || 0);
+    if (feePaid > 0) setFinalTotal((finalTotal || checkoutItem.priceRaw || parsePriceFcfa(checkoutItem.price)) + feePaid);
     await loadBookings(token);
     setScreen("confirmation");
   };
@@ -2722,7 +2741,7 @@ function TaamaApp() {
         flightNo: m.flight_no || m.flightNo, driver: m.driver,
       },
       reference: b.reference,
-      total: Number(b.price || 0),
+      total: Number(b.price || 0) + Number(b.activationFee || 0),
       passenger: b.passengerName ? { prenoms: b.passengerName, nom: "" } : null,
       contact: b.contactPhone ? { telephone: b.contactPhone } : null,
       partnerName: b.partnerName,
@@ -2793,6 +2812,7 @@ function TaamaApp() {
       <Checkout
         item={checkoutItem}
         user={user}
+        activationFee={activationFee}
         back={() => setScreen(checkoutItem.mode === "vol" ? "recap" : checkoutItem.mode === "taxi" ? "taxi" : (checkoutItem.mode === "bus" || checkoutItem.mode === "hotel" || checkoutItem.mode === "vehicle") ? "buspassenger" : "home")}
         onPay={handlePay}
       />

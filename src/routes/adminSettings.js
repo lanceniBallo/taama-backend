@@ -2,6 +2,7 @@ const express = require("express");
 const pool = require("../db");
 const requireAdmin = require("../middleware/requireAdmin");
 const { getCommissionRate, canonicalType, clearRateCache } = require("../utils/finance");
+const activationFee = require("../utils/activationFee");
 
 const router = express.Router();
 
@@ -62,6 +63,24 @@ router.put("/settings/commissions/:type", requireAdmin, async (req, res) => {
     console.error("Erreur PUT /admin/settings/commissions:", err.message);
     res.status(500).json({ error: "Erreur serveur" });
   }
+});
+
+// GET/PUT /admin/settings/activation-fee — frais d'activation du profil client (une fois, 1re réservation)
+router.get("/settings/activation-fee", requireAdmin, async (req, res) => {
+  try {
+    const fee = await activationFee.getFee();
+    const { rows } = await pool.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(amount_fcfa),0)::int AS total FROM financial_ledger WHERE kind = 'activation_fee'`).catch(() => ({ rows: [{ n: 0, total: 0 }] }));
+    res.json({ fee_fcfa: fee, collected_count: rows[0].n, collected_fcfa: rows[0].total });
+  } catch (err) {
+    console.error("GET activation-fee:", err.message);
+    res.status(500).json({ error: "Erreur serveur" });
+  }
+});
+router.put("/settings/activation-fee", requireAdmin, async (req, res) => {
+  const fee = Number(req.body && req.body.fee_fcfa);
+  if (!Number.isInteger(fee) || fee < 0 || fee > 5000) return res.status(400).json({ error: "Montant entre 0 et 5000 FCFA" });
+  try { await activationFee.setFee(fee); res.json({ fee_fcfa: fee }); }
+  catch (err) { console.error("PUT activation-fee:", err.message); res.status(500).json({ error: "Erreur serveur" }); }
 });
 
 module.exports = router;
