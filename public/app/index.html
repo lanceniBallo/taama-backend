@@ -43,6 +43,43 @@
   .ts-radar .dot { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #C08A3E; border: 3px solid #fff; box-shadow: 0 0 12px rgba(232,205,122,.9); }
   @keyframes tsRadarRing { 0% { transform: scale(.15); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
   @keyframes tsRadarSweep { to { transform: rotate(360deg); } }
+  .ts-me { width: 26px; height: 26px; border-radius: 50%; background: rgba(66,133,244,.25); display: flex; align-items: center; justify-content: center; }
+  .ts-me span { width: 14px; height: 14px; border-radius: 50%; background: #4C8DF6; border: 3px solid #fff; box-shadow: 0 0 8px rgba(76,141,246,.8); }
+  .ts-eta { background: #fff; color: #0A1F3D; font: 700 12px/1 system-ui, sans-serif; padding: 6px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  .ts-flag { width: 30px; height: 30px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
+  .ts-dest-label { width: max-content; background: #0A1F3D; color: #fff; font: 600 13px/1.25 system-ui, sans-serif; padding: 8px 12px; border-radius: 12px; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.45); border: 1px solid rgba(232,205,122,.4); }
+  .ts-fab { width: 52px; height: 52px; border-radius: 50%; background: #0A1F3D; color: #E8CD7A; font-size: 24px; border: none; box-shadow: 0 6px 18px rgba(0,0,0,.45); cursor: pointer; }
+  .ts-chip { background: #fff; color: #0A1F3D; font: 13px/1 system-ui, sans-serif; padding: 10px 14px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  .ts-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #101B30; color: #F0ECE1; border-radius: 24px 24px 0 0; padding: 10px 20px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.45); max-height: 70vh; overflow-y: auto; }
+  @media (min-width: 1024px) { .ts-sheet { left: 24px; right: auto; bottom: 24px; width: 420px; border-radius: 24px; } }
+  .ts-grip { width: 44px; height: 4px; border-radius: 4px; background: #FFFFFF40; margin: 0 auto 14px; }
+  .ts-title { font-family: 'Fraunces', serif; font-weight: 700; font-size: 26px; color: #fff; margin-bottom: 10px; }
+  .ts-from { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #C9D1E0; padding: 4px 2px 10px; }
+  .ts-dot-me { width: 10px; height: 10px; border-radius: 50%; background: #4C8DF6; box-shadow: 0 0 0 3px rgba(76,141,246,.25); flex-shrink: 0; display: inline-block; }
+  .ts-dot-dest { width: 10px; height: 10px; border-radius: 2px; background: #E8CD7A; flex-shrink: 0; display: inline-block; }
+  .ts-search { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid #C08A3E; padding: 10px 2px; }
+  .ts-search input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #fff; font-size: 17px; font-weight: 600; }
+  .ts-search input::placeholder { color: #FFFFFF88; }
+  .ts-go { background: #C08A3E; color: #0A1F3D; font-weight: 700; border: none; border-radius: 10px; padding: 6px 12px; }
+  .ts-list { margin-top: 6px; }
+  .ts-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border: none; background: none; border-bottom: 1px solid #FFFFFF12; cursor: pointer; }
+  .ts-ico { width: 34px; height: 34px; border-radius: 10px; background: #FFFFFF12; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ts-row-t { color: #F0ECE1; font-size: 14px; } .ts-row-s { color: #F0ECE199; font-size: 12px; }
+  .ts-route { background: #FFFFFF0D; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .ts-route-l { display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ts-vehicles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .ts-veh { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; border-radius: 16px; border: 2px solid #FFFFFF1F; background: #FFFFFF08; color: #fff; cursor: pointer; }
+  .ts-veh.on { border-color: #C08A3E; background: rgba(192,138,62,.14); }
+  .ts-veh-t { font-weight: 700; font-size: 15px; color: #fff; }
+  .ts-price { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  .ts-pm { width: 64px; height: 52px; border-radius: 999px; background: #C08A3E; color: #0A1F3D; font-size: 30px; font-weight: 700; border: none; cursor: pointer; flex-shrink: 0; }
+  .ts-price-v { font-family: 'Fraunces', serif; font-weight: 800; font-size: 30px; color: #fff; white-space: nowrap; }
+  .ts-pay { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #C9D1E0; margin-top: 12px; padding: 10px 2px; border-top: 1px solid #FFFFFF12; }
+  .ts-cta { width: 100%; margin-top: 12px; padding: 16px; border-radius: 999px; border: none; background: #C08A3E; color: #0A1F3D; font-weight: 800; font-size: 17px; cursor: pointer; }
+  .ts-ghost { width: 100%; margin-top: 8px; padding: 12px; border-radius: 999px; border: 1px solid #FFFFFF33; background: none; color: #F0ECE1; font-size: 14px; cursor: pointer; }
+  .ts-found { display: flex; align-items: center; gap: 12px; background: #FFFFFF0D; border-radius: 16px; padding: 12px; }
+  .ts-taxi .leaflet-control-attribution { font-size: 9px; background: rgba(10,31,61,.6); color: #ccc; }
+  .ts-taxi .leaflet-control-attribution a { color: #E8CD7A; }
   .ts-dark-tiles { filter: invert(1) hue-rotate(200deg) brightness(.92) contrast(.9) saturate(.6); }
   @keyframes taxiDrive {
     0% { transform: translate(0, 0); }
@@ -1709,7 +1746,7 @@ async function geocodeMali(q) {
   return j && j[0] ? [Number(j[0].lat), Number(j[0].lon)] : null;
 }
 
-function RealMap({ pickupPos, destPos, vehicleEmoji, showVehicle, moving }) {
+function RealMap({ pickupPos, destPos, route, vehicleEmoji, showVehicle, radar, destLabel, etaText, bottomPad = 0 }) {
   const box = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
@@ -1719,268 +1756,294 @@ function RealMap({ pickupPos, destPos, vehicleEmoji, showVehicle, moving }) {
     loadLeaflet().then((L) => {
       if (!alive || !box.current) return;
       if (!map.current) {
-        map.current = L.map(box.current, { zoomControl: false, attributionControl: true }).setView(pickupPos || BAMAKO, 14);
+        map.current = L.map(box.current, { zoomControl: false, attributionControl: false }).setView(pickupPos || BAMAKO, 15);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19, className: "ts-dark-tiles",
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(map.current);
-        L.control.zoom({ position: "bottomright" }).addTo(map.current);
       }
       if (layer.current) layer.current.remove();
       const g = L.layerGroup().addTo(map.current);
       layer.current = g;
       const me = pickupPos || BAMAKO;
-      if (moving) {
-        // Recherche en cours : radar qui balaie autour du client
+      const pad = { paddingTopLeft: [100, 130], paddingBottomRight: [100, bottomPad + 30], maxZoom: 16 };
+      if (radar) {
         L.marker(me, { interactive: false, icon: L.divIcon({ className: "", html: '<div class="ts-radar"><div class="disc"></div><div class="sweep"></div><div class="ring"></div><div class="ring r2"></div><div class="ring r3"></div><div class="dot"></div></div>', iconSize: [220, 220], iconAnchor: [110, 110] }) }).addTo(g);
-        map.current.setView(me, 15);
       } else {
-        L.marker(me, { icon: L.divIcon({ className: "", html: '<div class="taxi-pulse-marker" style="width:16px;height:16px;border-radius:50%;background:#C08A3E;border:3px solid #fff"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).addTo(g);
+        L.marker(me, { icon: L.divIcon({ className: "", html: '<div class="ts-me"><span></span></div>', iconSize: [26, 26], iconAnchor: [13, 13] }) }).addTo(g);
+        if (etaText && !destPos) {
+          L.marker(me, { interactive: false, icon: L.divIcon({ className: "", html: '<div class="ts-eta">' + etaText + '</div>', iconSize: [0, 0], iconAnchor: [-18, 44] }) }).addTo(g);
+        }
       }
-      if (destPos && !moving) {
-        L.marker(destPos, { icon: L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px">📍</div>', iconSize: [26, 26], iconAnchor: [13, 26] }) }).addTo(g);
-        L.polyline([me, destPos], { color: "#E8CD7A", weight: 4, opacity: 0.85, dashArray: "8 8" }).addTo(g);
-        map.current.fitBounds(L.latLngBounds([me, destPos]), { padding: [36, 36], maxZoom: 16 });
-      } else if (!moving) {
-        map.current.setView(me, 15);
+      if (destPos && !radar) {
+        const line = route && route.length > 1 ? route : [me, destPos];
+        L.polyline(line, { color: "#0A1F3D", weight: 9, opacity: 0.6 }).addTo(g);
+        L.polyline(line, { color: "#E8CD7A", weight: 5, opacity: 1, dashArray: route && route.length > 1 ? null : "8 8" }).addTo(g);
+        L.marker(destPos, { icon: L.divIcon({ className: "", html: '<div class="ts-flag">🏁</div>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(g);
+        if (destLabel) {
+          L.marker(destPos, { interactive: false, icon: L.divIcon({ className: "", html: '<div class="ts-dest-label" style="transform:translate(-50%,-52px)">' + destLabel.replace(/</g, "&lt;") + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(g);
+        }
+        map.current.fitBounds(L.latLngBounds(line), pad);
+      } else {
+        map.current.setView(me, radar ? 15 : 16);
       }
-      if (showVehicle && !moving) {
-        const near = [me[0] - 0.0035, me[1] - 0.004];
-        L.marker(near, { icon: L.divIcon({ className: "", html: '<div class="' + (moving ? "taxi-drive-icon" : "") + '" style="font-size:24px;line-height:24px">' + vehicleEmoji + "</div>", iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(g);
+      if (showVehicle && !radar) {
+        const near = [me[0] - 0.0025, me[1] - 0.003];
+        L.marker(near, { icon: L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))">' + vehicleEmoji + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(g);
       }
       setTimeout(() => map.current && map.current.invalidateSize(), 150);
     }).catch(() => setFailed(true));
     return () => { alive = false; };
-  }, [pickupPos && pickupPos.join(), destPos && destPos.join(), showVehicle, moving, vehicleEmoji]);
+  }, [pickupPos && pickupPos.join(), destPos && destPos.join(), route && route.length, showVehicle, radar, vehicleEmoji, destLabel, etaText, bottomPad]);
   useEffect(() => () => { if (map.current) { map.current.remove(); map.current = null; } }, []);
   return (
-    <div className="mx-5 rounded-2xl overflow-hidden relative" style={{ background: "#0B1526", height: "min(42vh, 380px)", minHeight: 240 }}>
+    <div className="absolute inset-0" style={{ background: "#0B1526" }}>
       <div ref={box} className="absolute inset-0" />
       {failed && <div className="absolute inset-0 flex items-center justify-center text-xs" style={{ color: "#F0ECE199" }}>Carte indisponible (connexion)</div>}
     </div>
   );
 }
 
+// Itinéraire par la route (service OSRM, gratuit) : distance, durée et tracé
+async function routeOSRM(a, b) {
+  const url = "https://router.project-osrm.org/route/v1/driving/" + a[1] + "," + a[0] + ";" + b[1] + "," + b[0] + "?overview=full&geometries=geojson";
+  const r = await fetch(url);
+  const j = await r.json();
+  const rt = j && j.routes && j.routes[0];
+  if (!rt) return null;
+  return { km: rt.distance / 1000, min: Math.max(1, Math.round(rt.duration / 60)), line: rt.geometry.coordinates.map((c) => [c[1], c[0]]) };
+}
+// Recherche de lieux (plusieurs résultats) au Mali
+async function searchPlaces(q) {
+  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ml&accept-language=fr&q=" + encodeURIComponent(q);
+  const r = await fetch(url, { headers: { Accept: "application/json" } });
+  const j = await r.json();
+  return (j || []).map((x) => {
+    const parts = String(x.display_name || "").split(",").map((t) => t.trim());
+    return { label: parts[0] || q, sub: parts.slice(1, 4).join(", "), pos: [Number(x.lat), Number(x.lon)] };
+  });
+}
+
 function Taxi({ back, onBook }) {
-  const [step, setStep] = useState("form"); // "form" | "vehicle" | "map" (recherche + validation)
-  const [vehicleType, setVehicleType] = useState(null); // "moto" | "voiture"
+  const [step, setStep] = useState("form"); // "form" (où allez-vous) | "vehicle" (trajet + prix) | "map" (recherche + résultat)
+  const [vehicleType, setVehicleType] = useState("moto"); // "moto" | "voiture"
   const [distance, setDistance] = useState("courte"); // "courte" | "moyenne" | "longue"
   const [pickup, setPickup] = useState("Position actuelle");
   const [destination, setDestination] = useState("");
-  const [pickupPos, setPickupPos] = useState(null); // [lat, lng] du GPS du client
+  const [destSub, setDestSub] = useState("");
+  const [pickupPos, setPickupPos] = useState(null);
   const [destPos, setDestPos] = useState(null);
-  const [km, setKm] = useState(null);
+  const [route, setRoute] = useState(null); // { km, min, line }
   const [locating, setLocating] = useState(false);
-  // Position GPS du client (avec son accord) pour la vraie carte
+  const [results, setResults] = useState(null);
+  const [lookup, setLookup] = useState(false);
+  const [offer, setOffer] = useState(null); // prix proposé par le client
+  const [taxiListings, setTaxiListings] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchRound, setSearchRound] = useState(0);
+  // Position GPS du client (avec son accord)
   useEffect(() => {
     if (!navigator.geolocation) return;
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (p) => { setPickupPos([p.coords.latitude, p.coords.longitude]); setPickup("Ma position (GPS)"); setLocating(false); },
+      (p) => { setPickupPos([p.coords.latitude, p.coords.longitude]); setPickup("Ma position"); setLocating(false); },
       () => setLocating(false),
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   }, []);
-  // Offres "taxi" réelles publiées par les chauffeurs partenaires (via l'admin ou l'app
-  // Taama Partenaire). Chaque offre porte metadata.vehicle_type / metadata.distance pour
-  // qu'on puisse la faire correspondre au choix du client. Tant qu'aucune offre partenaire
-  // n'existe encore pour une combinaison donnée, on retombe sur la grille tarifaire locale
-  // (TAXI_PRICES) pour que l'écran reste utilisable pendant la mise en place des chauffeurs.
-  const [taxiListings, setTaxiListings] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const [searchRound, setSearchRound] = useState(0);
   function loadTaxiListings() {
-    return apiCall("/listings?type=taxi")
-      .then(setTaxiListings)
-      .catch((e) => console.error("Impossible de charger les offres taxi :", e.message));
+    return apiCall("/listings?type=taxi").then(setTaxiListings).catch((e) => console.error("Offres taxi :", e.message));
   }
   useEffect(() => { loadTaxiListings(); }, []);
-  // Dès que le client a choisi moto ou voiture : recherche d'un chauffeur disponible
-  // (on recharge les offres des chauffeurs, puis on affiche le résultat avec le prix).
+  // Recherche d'un chauffeur : le radar tourne au moins 4 s
   useEffect(() => {
     if (step !== "map") return;
     setSearching(true);
     let done = false;
     const started = Date.now();
     loadTaxiListings().finally(() => {
-      const wait = Math.max(0, 4000 - (Date.now() - started)); // le radar tourne au moins 4 s
+      const wait = Math.max(0, 4000 - (Date.now() - started));
       setTimeout(() => { if (!done) setSearching(false); }, wait);
     });
     return () => { done = true; };
   }, [step, searchRound, vehicleType]);
-  function findTaxiListing(vType, dist) {
-    return taxiListings.find((l) => l.metadata?.vehicle_type === vType && l.metadata?.distance === dist) || null;
-  }
+  const findTaxiListing = (vType, dist) => taxiListings.find((l) => l.metadata?.vehicle_type === vType && l.metadata?.distance === dist) || null;
 
-  const accent = "#B5722E";
   const gold = "#C08A3E";
-  const matchedListing = vehicleType ? findTaxiListing(vehicleType, distance) : null;
-  const priceRaw = matchedListing ? Number(matchedListing.price_fcfa) : (vehicleType ? TAXI_PRICES[vehicleType][distance] : 0);
-  const price = formatFCFA(priceRaw);
-  const canSearch = destination.trim().length > 0;
-
-  const VEHICLES = [
-    { key: "moto", emoji: "🏍️", label: "Moto-taxi", desc: "Déplacez-vous à petits prix", price: findTaxiListing("moto", distance)?.price_fcfa ?? TAXI_PRICES.moto[distance] },
-    { key: "voiture", emoji: "🚕", label: "Voiture", desc: "Déplacez-vous confortablement", price: findTaxiListing("voiture", distance)?.price_fcfa ?? TAXI_PRICES.voiture[distance] },
-  ];
+  const matchedListing = findTaxiListing(vehicleType, distance);
+  const recommended = matchedListing ? Number(matchedListing.price_fcfa) : TAXI_PRICES[vehicleType][distance];
+  const finalPrice = offer || recommended;
+  const minPrice = Math.round(recommended * 0.7 / 50) * 50, maxPrice = Math.round(recommended * 1.5 / 50) * 50;
+  useEffect(() => { setOffer(null); }, [vehicleType, distance]);
 
   const SUGGESTIONS = [
-    { label: "Aéroport International Modibo Keïta", sub: "Bamako, Mali", pos: [12.5335, -7.9499] },
-    { label: "ACI 2000", sub: "Bamako, Mali", pos: [12.6230, -8.0240] },
-    { label: "Marché de Médine", sub: "Bamako, Mali", pos: [12.6551, -7.9930] },
+    { label: "Aéroport International Modibo Keïta", sub: "Senou, Bamako", pos: [12.5335, -7.9499] },
+    { label: "ACI 2000", sub: "Hamdallaye, Bamako", pos: [12.6230, -8.0240] },
+    { label: "Marché de Médine", sub: "Médina Coura, Bamako", pos: [12.6551, -7.9930] },
+    { label: "Grand Marché", sub: "Centre-ville, Bamako", pos: [12.6489, -7.9998] },
   ];
-  // Trouve la destination sur la carte, calcule la distance et choisit le tarif (courte / moyenne / longue)
-  async function locateDestination() {
-    const sug = SUGGESTIONS.find((x) => x.label === destination.trim());
-    let pos = sug ? sug.pos : null;
-    if (!pos) { try { pos = await geocodeMali(destination.trim()); } catch (_) { pos = null; } }
-    setDestPos(pos);
-    if (pos) {
-      const d = distanceKm(pickupPos || BAMAKO, pos);
-      setKm(d);
-      setDistance(d < 5 ? "courte" : d <= 15 ? "moyenne" : "longue");
-    } else { setKm(null); }
-  }
 
+  async function chooseDestination(place) {
+    setDestination(place.label); setDestSub(place.sub || ""); setDestPos(place.pos); setResults(null);
+    const from = pickupPos || BAMAKO;
+    let r = null;
+    try { r = await routeOSRM(from, place.pos); } catch (_) { r = null; }
+    if (!r) { const km = distanceKm(from, place.pos); r = { km, min: Math.max(3, Math.round(km * 3)), line: null }; }
+    setRoute(r);
+    setDistance(r.km < 5 ? "courte" : r.km <= 15 ? "moyenne" : "longue");
+    setStep("vehicle");
+  }
+  async function runSearch() {
+    const q = destination.trim();
+    if (!q) return;
+    setLookup(true);
+    try { setResults(await searchPlaces(q + ", Bamako")); } catch (_) { setResults([]); }
+    setLookup(false);
+  }
   function confirmBooking() {
     onBook({
-      // Si un chauffeur partenaire a une offre correspondante, on la réserve pour de vrai
-      // (id présent -> passe par le flux de réservation normal, visible dans son app et
-      // dans l'admin). Sinon on reste sur le mode indicatif, sans chauffeur assigné.
       id: matchedListing?.id,
       icon: vehicleType === "moto" ? "🏍️" : "🚕",
       title: `Taxi · ${vehicleType === "moto" ? "Moto-taxi" : "Voiture"}`,
       subtitle: `${pickup} → ${destination}`,
-      price,
-      priceRaw,
-      accent,
+      price: formatFCFA(finalPrice),
+      priceRaw: finalPrice,
+      accent: "#B5722E",
       mode: "taxi",
+      extraOptions: {
+        offer_fcfa: finalPrice !== recommended ? finalPrice : undefined,
+        pickup_label: pickup, destination_label: destination,
+        pickup_lat: (pickupPos || BAMAKO)[0], pickup_lng: (pickupPos || BAMAKO)[1],
+        dest_lat: destPos && destPos[0], dest_lng: destPos && destPos[1],
+        route_km: route ? Math.round(route.km * 10) / 10 : undefined,
+      },
     });
   }
 
-  // ÉTAPE 1 — Votre trajet
-  if (step === "form") {
-    return (
-      <div className="pb-8">
-        <TopBar title="Votre trajet" onBack={back} />
-        <div className="px-5 flex flex-col gap-3">
-          <Field emoji="🧭" label={locating ? "Position actuelle (localisation…)" : "Position actuelle"}>
-            <input value={pickup} onChange={(e) => setPickup(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-          </Field>
-          <Field emoji="🏁" label="Choisir une destination">
-            <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Où allez-vous ?" className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-          </Field>
-        </div>
-
-        <div className="px-5 mt-6">
-          <div className="text-[11px] uppercase tracking-wide mb-2" style={{ color: "#F0ECE199" }}>Destinations suggérées</div>
-          <div className="flex flex-col lg:grid lg:grid-cols-3 lg:gap-3">
-            {SUGGESTIONS.map((s) => (
-              <button key={s.label} onClick={() => setDestination(s.label)} className="flex items-center gap-3 py-2.5 text-left border-b" style={{ borderColor: "#F0ECE114" }}>
-                <span className="w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0" style={{ background: "#F0ECE114" }}>🕓</span>
-                <div className="min-w-0">
-                  <div className="text-sm truncate" style={{ color: "#F0ECE1" }}>{s.label}</div>
-                  <div className="text-[11px]" style={{ color: "#F0ECE199" }}>{s.sub}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="px-5 mt-6">
-          <button onClick={() => { if (!canSearch) return; locateDestination(); setStep("vehicle"); }} disabled={!canSearch} className="w-full rounded-xl py-3 text-sm font-medium text-white" style={{ background: accent, opacity: canSearch ? 1 : 0.5 }}>
-            Rechercher un trajet
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ÉTAPE 2 — Choix du véhicule
-  if (step === "vehicle") {
-    return (
-      <div className="pb-8">
-        <TopBar title="Choisir une course" onBack={() => setStep("form")} />
-        <div className="px-5">
-          {km != null && <div className="text-xs mb-3" style={{ color: "#E8CD7A" }}>Environ {Math.round(km)} km · trajet {TAXI_DISTANCE_LABELS[distance].toLowerCase()}</div>}
-          <div className="text-[11px] uppercase tracking-wide mb-3" style={{ color: "#F0ECE199" }}>Quel type de course voulez-vous ?</div>
-          <div className="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-4">
-            {VEHICLES.map((o) => (
-              <button key={o.key} onClick={() => { setVehicleType(o.key); setStep("map"); }} className="rounded-2xl px-4 py-3.5 flex items-center justify-between border text-left"
-                style={{ borderColor: "#F0ECE125", background: "transparent" }}>
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">{o.emoji}</span>
-                  <div>
-                    <div className="text-sm" style={{ color: "#F0ECE1", fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{o.label}</div>
-                    <div className="text-[11px]" style={{ color: "#F0ECE199" }}>{o.desc}</div>
-                  </div>
-                </div>
-                <div className="text-sm" style={{ color: gold, fontFamily: "'IBM Plex Mono', monospace" }}>{formatFCFA(o.price)}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // ÉTAPE 3 — Recherche d'un chauffeur, puis validation (le paiement vient après)
-  const vehicleLabel = vehicleType === "moto" ? "Moto-taxi" : "Voiture";
+  const VEHICLES = [
+    { key: "moto", emoji: "🏍️", label: "Moto-taxi", seats: 1 },
+    { key: "voiture", emoji: "🚕", label: "Voiture", seats: 4 },
+  ];
   const vehicleEmoji = vehicleType === "moto" ? "🏍️" : "🚕";
+  const vehicleLabel = vehicleType === "moto" ? "Moto-taxi" : "Voiture";
+  const sheetH = step === "form" ? 330 : 420;
+
   return (
-    <div className="pb-8">
-      <TopBar title={searching ? "Recherche d'un chauffeur" : (matchedListing ? "Chauffeur trouvé" : "Aucun chauffeur")} onBack={() => setStep("vehicle")} />
-      <RealMap pickupPos={pickupPos} destPos={destPos} vehicleEmoji={vehicleEmoji} showVehicle={searching || !!matchedListing} moving={searching} />
+    <div className="ts-taxi" style={{ position: "fixed", inset: 0, zIndex: 40, background: "#0B1526" }}>
+      <RealMap
+        pickupPos={pickupPos}
+        destPos={step === "form" ? null : destPos}
+        route={step === "form" ? null : route && route.line}
+        vehicleEmoji={vehicleEmoji}
+        showVehicle={step === "map" && !searching && !!matchedListing}
+        radar={step === "map" && searching}
+        destLabel={step !== "form" && destination ? destination : null}
+        etaText={step === "form" && locating ? "…" : null}
+        bottomPad={sheetH}
+      />
 
-      <div className="px-5 mt-4">
-        {searching ? (
-          <div className="rounded-2xl px-4 py-5 text-center" style={{ background: "#1B2A4A" }}>
-            <div className="text-sm" style={{ color: "#F0ECE1", fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Recherche d'un chauffeur {vehicleType === "moto" ? "moto-taxi" : "voiture"}…</div>
-            <div className="text-[11px] mt-1" style={{ color: "#F0ECE199" }}>{pickup} → {destination}</div>
-          </div>
-        ) : matchedListing ? (
-          <div className="rounded-2xl p-4" style={{ background: "#1B2A4A" }}>
-            <div className="flex items-center gap-3">
-              <span className="w-11 h-11 rounded-full flex items-center justify-center text-xl shrink-0" style={{ background: "#F0ECE114" }}>{vehicleEmoji}</span>
-              <div className="min-w-0 flex-1">
-                <div className="text-sm truncate" style={{ color: "#F0ECE1", fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{matchedListing.title}</div>
-                <div className="text-[11px]" style={{ color: "#F0ECE199" }}>
-                  {vehicleLabel}{matchedListing.metadata?.plate ? " · " + matchedListing.metadata.plate : ""}{matchedListing.metadata?.city ? " · " + matchedListing.metadata.city : ""}
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <div className="text-base" style={{ color: gold, fontFamily: "'IBM Plex Mono', monospace" }}>{price}</div>
-                <div className="text-[10px]" style={{ color: "#F0ECE199" }}>prix de la course</div>
-              </div>
-            </div>
-            <div className="mt-3 pt-3 border-t text-[11px] flex flex-col gap-1" style={{ borderColor: "#F0ECE11F", color: "#F0ECE1CC" }}>
-              <div>🧭 {pickup}</div>
-              <div>🏁 {destination}</div>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-2xl px-4 py-5 text-center" style={{ background: "#1B2A4A" }}>
-            <div className="text-sm" style={{ color: "#F0ECE1", fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Aucun chauffeur {vehicleType === "moto" ? "moto-taxi" : "voiture"} disponible pour le moment</div>
-            <div className="text-[11px] mt-1" style={{ color: "#F0ECE199" }}>Réessayez dans quelques instants ou choisissez un autre véhicule. Vous ne payez rien tant qu'aucun chauffeur n'est trouvé.</div>
-          </div>
-        )}
-      </div>
+      <button
+        onClick={() => (step === "form" ? back() : step === "vehicle" ? setStep("form") : setStep("vehicle"))}
+        aria-label="Retour"
+        className="ts-fab"
+        style={{ position: "absolute", left: 16, top: "max(16px, env(safe-area-inset-top))", zIndex: 500 }}
+      >←</button>
 
-      <div className="px-5 mt-4 flex flex-col gap-2">
-        {!searching && matchedListing && (
-          <button onClick={confirmBooking} className="w-full rounded-xl py-3.5 text-sm font-medium" style={{ background: gold, color: "#1B2A4A" }}>
-            Valider ce chauffeur et payer {price}
-          </button>
-        )}
-        {!searching && !matchedListing && (
+      {step === "vehicle" && route && (
+        <div className="ts-chip" style={{ position: "absolute", right: 16, top: "max(18px, env(safe-area-inset-top))", zIndex: 500 }}>
+          <b>{route.min} min</b> · {route.km < 10 ? route.km.toFixed(1) : Math.round(route.km)} km
+        </div>
+      )}
+
+      <div className="ts-sheet" style={{ zIndex: 500 }}>
+        <div className="ts-grip" />
+
+        {step === "form" && (
           <>
-            <button onClick={() => setSearchRound((n) => n + 1)} className="w-full rounded-xl py-3 text-sm font-medium text-white" style={{ background: accent }}>
-              Relancer la recherche
-            </button>
-            <button onClick={() => setStep("vehicle")} className="w-full rounded-xl py-3 text-sm border" style={{ borderColor: "#F0ECE133", color: "#F0ECE1" }}>
-              Choisir un autre véhicule
-            </button>
+            <div className="ts-title">Où allez-vous ?</div>
+            <div className="ts-from"><span className="ts-dot-me" />{locating ? "Localisation en cours…" : pickup}</div>
+            <div className="ts-search">
+              <span aria-hidden="true">🔍</span>
+              <input
+                value={destination}
+                onChange={(e) => { setDestination(e.target.value); setResults(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") runSearch(); }}
+                placeholder="Choisir une destination"
+              />
+              {destination.trim() && <button onClick={runSearch} className="ts-go">{lookup ? "…" : "OK"}</button>}
+            </div>
+            <div className="ts-list">
+              {(results || SUGGESTIONS).map((s, i) => (
+                <button key={s.label + i} onClick={() => chooseDestination(s)} className="ts-row">
+                  <span className="ts-ico">{results ? "📍" : "🕓"}</span>
+                  <span className="min-w-0 text-left">
+                    <span className="block truncate ts-row-t">{s.label}</span>
+                    <span className="block truncate ts-row-s">{s.sub}</span>
+                  </span>
+                </button>
+              ))}
+              {results && results.length === 0 && <div className="ts-row-s" style={{ padding: "10px 4px" }}>Aucun lieu trouvé. Essayez avec le nom du quartier.</div>}
+            </div>
+            <div className="ts-row-s text-center" style={{ marginTop: 8, fontSize: 10 }}>Carte © OpenStreetMap</div>
           </>
+        )}
+
+        {step === "vehicle" && (
+          <>
+            <div className="ts-route">
+              <div className="ts-route-l"><span className="ts-dot-me" />{pickup}</div>
+              <div className="ts-route-l"><span className="ts-dot-dest" />{destination}<span className="ts-row-s">{destSub ? " · " + destSub : ""}</span></div>
+            </div>
+            <div className="ts-vehicles">
+              {VEHICLES.map((v) => (
+                <button key={v.key} onClick={() => setVehicleType(v.key)} className={"ts-veh" + (vehicleType === v.key ? " on" : "")}>
+                  <span style={{ fontSize: 30 }}>{v.emoji}</span>
+                  <span className="ts-veh-t">{v.label}</span>
+                  <span className="ts-row-s">👤 {v.seats}</span>
+                </button>
+              ))}
+            </div>
+            <div className="ts-price">
+              <button className="ts-pm" onClick={() => setOffer(Math.max(minPrice, finalPrice - 100))} aria-label="Baisser le prix">−</button>
+              <div className="text-center">
+                <div className="ts-price-v">{formatFCFA(finalPrice)}</div>
+                <div className="ts-row-s">Prix recommandé : {formatFCFA(recommended)}</div>
+              </div>
+              <button className="ts-pm" onClick={() => setOffer(Math.min(maxPrice, finalPrice + 100))} aria-label="Augmenter le prix">+</button>
+            </div>
+            <div className="ts-pay"><span>📱</span> Paiement Mobile Money après acceptation</div>
+            <button className="ts-cta" onClick={() => { setSearchRound((n) => n + 1); setStep("map"); }}>Trouver un chauffeur</button>
+            <div className="ts-row-s text-center" style={{ marginTop: 8, fontSize: 10 }}>Carte © OpenStreetMap · itinéraire OSRM</div>
+          </>
+        )}
+
+        {step === "map" && (
+          searching ? (
+            <div className="text-center" style={{ padding: "6px 0 10px" }}>
+              <div className="ts-title" style={{ fontSize: 20 }}>Recherche d'un chauffeur…</div>
+              <div className="ts-row-s" style={{ marginTop: 4 }}>{vehicleLabel} · {formatFCFA(finalPrice)} · {destination}</div>
+              <button className="ts-ghost" onClick={() => setStep("vehicle")}>Annuler</button>
+            </div>
+          ) : matchedListing ? (
+            <>
+              <div className="ts-found">
+                <span style={{ fontSize: 30 }}>{vehicleEmoji}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="ts-veh-t truncate">{matchedListing.title}</div>
+                  <div className="ts-row-s truncate">{vehicleLabel}{matchedListing.metadata?.plate ? " · " + matchedListing.metadata.plate : ""}{route ? " · arrivée ~" + route.min + " min" : ""}</div>
+                </div>
+                <div className="ts-price-v" style={{ fontSize: 18 }}>{formatFCFA(finalPrice)}</div>
+              </div>
+              <button className="ts-cta" onClick={confirmBooking}>Valider et payer {formatFCFA(finalPrice)}</button>
+            </>
+          ) : (
+            <div className="text-center">
+              <div className="ts-title" style={{ fontSize: 19 }}>Aucun chauffeur disponible</div>
+              <div className="ts-row-s" style={{ marginTop: 4 }}>Réessayez dans quelques instants ou proposez un autre prix. Vous ne payez rien tant qu'aucun chauffeur n'accepte.</div>
+              <button className="ts-cta" onClick={() => setSearchRound((n) => n + 1)}>Relancer la recherche</button>
+              <button className="ts-ghost" onClick={() => setStep("vehicle")}>Modifier le prix ou le véhicule</button>
+            </div>
+          )
         )}
       </div>
     </div>
