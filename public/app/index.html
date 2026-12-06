@@ -1740,7 +1740,7 @@ function RealMap({ pickupPos, destPos, vehicleEmoji, showVehicle, moving }) {
   }, [pickupPos && pickupPos.join(), destPos && destPos.join(), showVehicle, moving, vehicleEmoji]);
   useEffect(() => () => { if (map.current) { map.current.remove(); map.current = null; } }, []);
   return (
-    <div className="mx-5 rounded-2xl overflow-hidden relative h-[260px] lg:h-[400px]" style={{ background: "#0B1526" }}>
+    <div className="mx-5 rounded-2xl overflow-hidden relative" style={{ background: "#0B1526", height: "min(42vh, 380px)", minHeight: 240 }}>
       <div ref={box} className="absolute inset-0" />
       {failed && <div className="absolute inset-0 flex items-center justify-center text-xs" style={{ color: "#F0ECE199" }}>Carte indisponible (connexion)</div>}
     </div>
