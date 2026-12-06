@@ -1136,6 +1136,7 @@ function bookingCardHTML(b) {
       <div class="card-route">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '')}</div>
       ${(() => { const t = formatDepart(b.departure); if (!t) return ''; const past = b.departure.date && b.departure.date < todayIsoUTC() && !b.boarded_at && b.status === 'Confirmé'; return `<div class="card-depart${past ? ' past' : ''}">🕒 Départ : ${esc(t)}${past ? ' — absent ?' : ''}</div>`; })()}
       ${b.options && b.options.rescheduled_at ? `<span class="resched-tag">🗓️ Reprogrammé</span>` : ''}
+      ${b.options && b.options.refund_requested_at ? `<span class="resched-tag" style="background:#F6D9D5;color:#A63D2F">↩︎ Remboursement demandé par le client</span>` : ''}
       <div class="card-bottom">
         <span class="card-amount">${money(b.price_fcfa)}</span>
         <span class="card-date">${formatDate(b.created_at)}</span>
@@ -1354,6 +1355,8 @@ function openDetail(id) {
       </div>`;
     $("btn-resched-open").addEventListener("click", () => { $("resched-box").hidden = false; $("btn-resched-open").hidden = true; });
     $("btn-resched-save").addEventListener("click", () => rescheduleBooking(b, $("resched-date").value, $("resched-time").value));
+  } else if (b.options && b.options.refund_requested_at) {
+    actionsEl.innerHTML = `<div class="refund-note">Le client a annulé et demandé un remboursement le ${esc(formatDate(b.options.refund_requested_at))}. Taama Sira le rembourse sous 24 h ; cette réservation ne compte plus dans vos revenus et la place est libérée.</div>`;
   } else if (cls === "rejected") {
     actionsEl.innerHTML = `<div class="refund-note">Remboursement Mobile Money initié automatiquement pour ce client.</div>`;
   } else {

@@ -7,6 +7,10 @@ function ensureFeatureTables() {
   if (!ready) {
     ready = (async () => {
       await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS boarded_at TIMESTAMPTZ`);
+      // Remboursements demandés par les clients (traités sous 24 h)
+      await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_status VARCHAR(30) DEFAULT 'aucun'`);
+      await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refund_fcfa INTEGER NOT NULL DEFAULT 0`);
+      await pool.query(`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ`);
       await pool.query(`
         CREATE TABLE IF NOT EXISTS reviews (
           id SERIAL PRIMARY KEY,

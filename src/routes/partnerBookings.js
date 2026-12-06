@@ -40,7 +40,7 @@ router.post('/bookings/scan', async (req, res) => {
     const { rows } = await pool.query(`SELECT b.*, l.title, l.subtitle, l.type, l.metadata AS listing_metadata FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE UPPER(b.reference)=$1 AND l.partner_id=$2`, [code, req.partnerId]);
     const b = rows[0] ? { ...rows[0], departure: departureOf(rows[0]) } : null;
     if (!b) return res.json({ result: 'unknown', error: 'Billet inconnu pour votre compagnie' });
-    if (b.status !== 'Confirmé') return res.json({ result: 'not_confirmed', booking: b, error: b.status === 'En attente' ? 'Réservation pas encore validée' : 'Réservation ' + String(b.status).toLowerCase() });
+    if (b.status !== 'Confirmé') return res.json({ result: 'not_confirmed', booking: b, error: b.status === 'En attente' ? 'Réservation pas encore validée' : (b.options && b.options.refund_requested_at) ? 'Réservation annulée : le client a demandé un remboursement' : b.status === 'Rejeté' ? 'Réservation refusée' : 'Réservation annulée' });
     if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Déjà embarqué' });
     // Respect des horaires : l'embarquement se fait le jour du départ prévu
     const d = b.departure, today = todayIso();
