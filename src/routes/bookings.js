@@ -41,10 +41,11 @@ router.post('/', requireAuth, async(req,res)=>{
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
-      // Frais d'activation du profil : une seule fois, sur la première réservation (verrou sur le client)
+      // Frais du code SMS d'inscription : une seule fois, sur la première réservation (verrou sur le client)
       await activationFee.ensure();
-      const u=(await client.query('SELECT activation_fee_paid_at FROM users WHERE id=$1 FOR UPDATE',[req.user.userId])).rows[0];
-      const fee=(u&&!u.activation_fee_paid_at)?await activationFee.getFee(client):0;
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.userId]);
+      const fee=await activationFee.feeDueFor(req.user.userId,client); // seulement si inscrit avec un code SMS
+
       const opts={...(options&&typeof options==='object'?options:{})};
       delete opts.activation_fee_fcfa;
       if(fee>0)opts.activation_fee_fcfa=fee;
@@ -58,7 +59,7 @@ router.post('/', requireAuth, async(req,res)=>{
       await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,[inserted.rows[0].id,listing.partner_id,listing.price_fcfa,`Réservation ${inserted.rows[0].reference}`]);
       if(fee>0){
         await client.query('UPDATE users SET activation_fee_paid_at=now() WHERE id=$1',[req.user.userId]);
-        await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,[inserted.rows[0].id,fee,`Frais d'activation du profil (${inserted.rows[0].reference})`]);
+        await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,[inserted.rows[0].id,fee,`Frais du code SMS d'inscription (${inserted.rows[0].reference})`]);
       }
       await client.query('COMMIT');
       notifyPartner(listing.partner_id); // notification "Nouvelle réservation" sur les appareils du partenaire

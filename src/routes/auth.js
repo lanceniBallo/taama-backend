@@ -5,6 +5,7 @@ const pool = require('../db');
 const { rateLimit } = require('../middleware/security');
 const sms = require('../utils/sms');
 const whatsapp = require('../utils/whatsapp');
+const activationFee = require('../utils/activationFee');
 
 const router = express.Router();
 const otpLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, keyFn: (req) => `${req.ip}:${req.body?.phone || ''}` });
@@ -58,10 +59,11 @@ const simpleLoginAllowed = () => !anyProviderConfigured() && (!isProd() || proce
 // L'app client demande ici comment se connecter :
 //   login « code » + channels ['sms','whatsapp'] : le client choisit comment recevoir son code
 //   login « simple » : en attendant qu'un canal soit configuré
-router.get('/config', (req, res) => {
+router.get('/config', async (req, res) => {
   const channels = codeChannels();
   const login = anyProviderConfigured() ? 'code' : simpleLoginAllowed() ? 'simple' : channels.length ? 'code' : 'unavailable';
-  res.json({ login, channels: login === 'code' ? channels : [] });
+  const smsFee = await activationFee.getFee().catch(() => 0); // frais si le code d'inscription est envoyé par SMS
+  res.json({ login, channels: login === 'code' ? channels : [], sms_fee_fcfa: smsFee });
 });
 
 router.post('/request-otp', otpLimit, async (req, res) => {
@@ -76,15 +78,16 @@ router.post('/request-otp', otpLimit, async (req, res) => {
   const code = String(crypto.randomInt(100000, 1000000));
   try {
     await ensureOtpSchema();
+    await activationFee.ensure();
     const prev = (await pool.query('SELECT otp_sent_at FROM users WHERE phone = $1', [phone])).rows[0];
     if (prev && prev.otp_sent_at && Date.now() - new Date(prev.otp_sent_at).getTime() < OTP_COOLDOWN_MS) {
       return res.status(429).json({ error: 'Un code vient d’être envoyé. Attendez une minute avant d’en demander un autre.' });
     }
     await pool.query(`
-      INSERT INTO users (phone, otp_code, otp_expires_at, otp_attempts, otp_sent_at)
-      VALUES ($1, $2, $3, 0, now())
-      ON CONFLICT (phone) DO UPDATE SET otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at, otp_attempts = 0, otp_sent_at = now()
-    `, [phone, hashOtp(phone, code), new Date(Date.now() + OTP_TTL_MS)]);
+      INSERT INTO users (phone, otp_code, otp_expires_at, otp_attempts, otp_sent_at, otp_channel)
+      VALUES ($1, $2, $3, 0, now(), $4)
+      ON CONFLICT (phone) DO UPDATE SET otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at, otp_attempts = 0, otp_sent_at = now(), otp_channel = EXCLUDED.otp_channel
+    `, [phone, hashOtp(phone, code), new Date(Date.now() + OTP_TTL_MS), channel]);
 
     const payload = { message: 'Code envoyé', phone, channel };
     const provider = channel === 'whatsapp' ? whatsapp : sms;
@@ -115,6 +118,7 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
   const nom = String(req.body?.nom || '').trim().slice(0, 70), prenoms = String(req.body?.prenoms || '').trim().slice(0, 70);
   try {
     await ensureOtpSchema();
+    await activationFee.ensure();
     const { rows } = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = rows[0];
     const expired = !user || !user.otp_code || !user.otp_expires_at || new Date(user.otp_expires_at) < new Date();
@@ -132,7 +136,9 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
     const fullName = nom && prenoms ? `${prenoms} ${nom}` : null;
     const up = await pool.query(
       `UPDATE users SET phone_verified = TRUE, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0,
-         full_name = COALESCE($2, full_name) WHERE id = $1 RETURNING *`, [user.id, fullName]);
+         full_name = COALESCE($2, full_name),
+         activation_channel = COALESCE(activation_channel, otp_channel) -- 1re activation : SMS (payant) ou WhatsApp (gratuit)
+       WHERE id = $1 RETURNING *`, [user.id, fullName]);
     const u = up.rows[0];
     return res.json({ token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
   } catch (err) {
