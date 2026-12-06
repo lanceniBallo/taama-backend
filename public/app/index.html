@@ -510,6 +510,7 @@ function Login({ onLoggedIn }) {
   const [mode, setMode] = useState(null); // "code" | "simple" | "unavailable"
   const [channels, setChannels] = useState(["sms"]);
   const [channel, setChannel] = useState("sms"); // comment le code a été envoyé
+  const [smsFee, setSmsFee] = useState(0); // le code par SMS est payant (WhatsApp gratuit)
   const [step, setStep] = useState("form"); // "form" | "code"
   const [code, setCode] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -518,7 +519,7 @@ function Login({ onLoggedIn }) {
 
   useEffect(() => {
     apiCall("/auth/config")
-      .then((c) => { setMode(c.login === "sms" ? "code" : (c.login || "code")); if (Array.isArray(c.channels) && c.channels.length) setChannels(c.channels); })
+      .then((c) => { setMode(c.login === "sms" ? "code" : (c.login || "code")); if (Array.isArray(c.channels) && c.channels.length) setChannels(c.channels); setSmsFee(Number(c.sms_fee_fcfa || 0)); })
       .catch(() => setMode("code"));
   }, []);
   useEffect(() => {
@@ -615,18 +616,19 @@ function Login({ onLoggedIn }) {
               {channels.length > 1 && <div className="text-xs mt-2" style={{ color: "#FFFFFFcc" }}>Recevoir mon code par :</div>}
               {channels.includes("whatsapp") && (
                 <button onClick={() => sendCode("whatsapp")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1F8A4C", opacity: loading ? 0.7 : 1 }}>
-                  <span className="text-white text-sm font-medium">{loading && channel === "whatsapp" ? "Envoi du code…" : "💬 WhatsApp"}</span>
+                  <span className="text-white text-sm font-medium">{loading && channel === "whatsapp" ? "Envoi du code…" : <>💬 WhatsApp{smsFee > 0 && channels.includes("sms") ? <span className="opacity-80"> · gratuit</span> : null}</>}</span>
                 </button>
               )}
               {channels.includes("sms") && (
                 <button onClick={() => sendCode("sms")} disabled={loading} className="rounded-xl py-3" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
-                  <span className="text-white text-sm font-medium">{loading && channel === "sms" ? "Envoi du code…" : "✉️ SMS"}</span>
+                  <span className="text-white text-sm font-medium">{loading && channel === "sms" ? "Envoi du code…" : <>✉️ SMS{smsFee > 0 ? <span className="opacity-80"> · {smsFee.toLocaleString("fr-FR")} FCFA</span> : null}</>}</span>
                 </button>
               )}
             </>
           )}
           <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
             {mode === "simple" ? "" : "Un code vous est envoyé pour vérifier que ce numéro est bien le vôtre. "}
+            {mode !== "simple" && smsFee > 0 && channels.includes("sms") ? `Par SMS, ${smsFee.toLocaleString("fr-FR")} FCFA sont ajoutés une seule fois à votre première réservation. ` : ""}
             Une fois connecté, vous restez connecté sur cet appareil.
           </p>
         </div>
@@ -2004,9 +2006,9 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
         {fee > 0 && (
           <div className="bg-white rounded-xl p-4 mt-3 text-xs flex flex-col gap-1.5" style={{ color: "#1B2A4A" }}>
             <div className="flex justify-between"><span>{item.title}</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.price}</span></div>
-            <div className="flex justify-between"><span>Activation du profil <span className="text-black/40">(une seule fois)</span></span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fee.toLocaleString("fr-FR")} FCFA</span></div>
+            <div className="flex justify-between"><span>Code d'inscription par SMS <span className="text-black/40">(une seule fois)</span></span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{fee.toLocaleString("fr-FR")} FCFA</span></div>
             <div className="flex justify-between pt-1.5 mt-0.5 font-semibold" style={{ borderTop: "1px solid #0000000f" }}><span>Total à payer</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{totalLabel}</span></div>
-            <div className="text-[10px] text-black/40 leading-snug">Frais payés une seule fois, à votre première réservation, pour le code de connexion par SMS ou WhatsApp. Non remboursables.</div>
+            <div className="text-[10px] text-black/40 leading-snug">Vous avez reçu votre code d'inscription par SMS : ces frais sont payés une seule fois, à votre première réservation. Non remboursables.</div>
           </div>
         )}
       </div>
