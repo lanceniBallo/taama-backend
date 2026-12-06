@@ -8,6 +8,17 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0A1F3D">
+<script>
+  // Mode clair / sombre choisi par le client (appliqué avant l'affichage pour éviter un flash)
+  try { if (localStorage.getItem("taama_theme") === "light") document.documentElement.classList.add("ts-light"); } catch (e) {}
+</script>
+<style>
+  /* Mode clair : on inverse les couleurs de toute l'appli, puis on ré-inverse les photos, logos, emojis et la carte */
+  html.ts-light { filter: invert(1) hue-rotate(180deg); background: #0A1F3D; }
+  html.ts-light img, html.ts-light video, html.ts-light .leaflet-container, html.ts-light .ts-emoji, html.ts-light #ts-splash { filter: invert(1) hue-rotate(180deg); }
+  html.ts-light .bg-white { filter: invert(1) hue-rotate(180deg); box-shadow: 0 1px 6px rgba(255,255,255,.25); }
+  html.ts-light .bg-white img { filter: none; }
+</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -938,7 +949,7 @@ function SideMenu({ onClose, go, onLogout, user }) {
         </div>
         {user && (
           <div className="mt-6 text-sm" style={{ color: "#F0ECE199" }}>
-            Bonjour <b style={{ color: "#fff" }}>{(user.full_name || "").split(" ")[0] || "et bienvenue"}</b> · {user.phone}
+            Bonjour <b style={{ color: "#fff" }}>{(user.full_name || "").split(" ")[0] || "et bienvenue"}</b>
           </div>
         )}
         <div className="mt-8">
@@ -952,12 +963,33 @@ function SideMenu({ onClose, go, onLogout, user }) {
           {small("🗑️  Supprimer mon compte", () => { window.location.href = "/supprimer-compte"; }, "#E08A7E")}
           {small("↩︎  Se déconnecter", () => { onClose(); onLogout(); }, "#E08A7E")}
         </div>
+        <ThemeSwitch />
         <button onClick={() => { try { localStorage.setItem("taama_role", "partner"); } catch (_) {} window.location.href = "/partenaire/"; }}
           className="mt-8 rounded-full px-5 py-3 text-sm font-bold" style={{ background: "#C08A3E", color: "#0A1F3D", border: "none" }}>
           Passer en mode partenaire
         </button>
       </div>
     </div>
+  );
+}
+
+function ThemeSwitch() {
+  const [light, setLight] = useState(() => document.documentElement.classList.contains("ts-light"));
+  const toggle = () => {
+    const next = !light;
+    setLight(next);
+    document.documentElement.classList.toggle("ts-light", next);
+    try { localStorage.setItem("taama_theme", next ? "light" : "dark"); } catch (_) {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next ? "#F5F0E6" : "#0A1F3D");
+  };
+  return (
+    <button onClick={toggle} role="switch" aria-checked={light} className="mt-6 w-full flex items-center justify-between py-3" style={{ borderTop: "1px solid #FFFFFF1A", background: "none", borderLeft: "none", borderRight: "none", borderBottom: "none" }}>
+      <span className="text-base" style={{ color: "#F0ECE1" }}>{light ? "☀️ Mode clair activé" : "🌙 Activer le mode clair"}</span>
+      <span style={{ width: 52, height: 30, borderRadius: 999, background: light ? "#C08A3E" : "#FFFFFF26", position: "relative", transition: "background .2s", flexShrink: 0 }}>
+        <span style={{ position: "absolute", top: 3, left: light ? 25 : 3, width: 24, height: 24, borderRadius: "50%", background: "#fff", transition: "left .2s" }} />
+      </span>
+    </button>
   );
 }
 
