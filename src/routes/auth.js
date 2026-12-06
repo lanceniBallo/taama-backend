@@ -53,7 +53,8 @@ function codeChannels() {
   if (whatsapp.isConfigured() || !isProd()) list.push('whatsapp');
   return list;
 }
-const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured() || whatsapp.isReceiveConfigured();
+const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && process.env.SMS_GATEWAY_SIGNING_KEY);
+const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured() || whatsapp.isReceiveConfigured() || smsReceiveConfigured();
 const simpleLoginAllowed = () => !anyProviderConfigured() && (!isProd() || process.env.ALLOW_SIMPLE_LOGIN === 'true');
 
 // L'app client demande ici comment se connecter :
@@ -66,6 +67,8 @@ router.get('/config', async (req, res) => {
   // « wa_send » : le client envoie lui-même le code sur le WhatsApp de Taama Sira (gratuit, recommandé)
   let list = login === 'code' ? channels : [];
   if (whatsapp.isReceiveConfigured() || (!isProd() && login === 'code')) list = ['wa_send', ...list.filter((c) => c !== 'whatsapp')];
+  // « sms_send » : le client envoie lui-même le code par SMS (payé à son opérateur) — remplace l'envoi payant par Taama
+  if (smsReceiveConfigured() || (!isProd() && login === 'code')) list = [...list.filter((c) => c !== 'sms'), 'sms_send'];
   res.json({ login, channels: list, sms_fee_fcfa: smsFee });
 });
 
