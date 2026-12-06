@@ -507,10 +507,26 @@ function Login({ onLoggedIn }) {
   const [phone, setPhone] = useState("+223 ");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [mode, setMode] = useState(null); // "sms" | "simple" | "unavailable"
+  const [step, setStep] = useState("form"); // "form" | "code"
+  const [code, setCode] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [devCode, setDevCode] = useState(null);
+  const [wait, setWait] = useState(0);
 
-  const canSubmit = nom.trim() && prenoms.trim() && phone.replace(/\s/g, "").length > 4;
+  useEffect(() => {
+    apiCall("/auth/config").then((c) => setMode(c.login || "sms")).catch(() => setMode("sms"));
+  }, []);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
 
-  const submit = async () => {
+  const cleanPhone = phone.replace(/[\s.\-]/g, "");
+  const canSubmit = nom.trim() && prenoms.trim() && cleanPhone.length > 7;
+
+  const sendCode = async () => {
     setError(null);
     if (!canSubmit) {
       setError("Merci de remplir le nom, le(s) prénom(s) et le numéro de téléphone.");
@@ -518,81 +534,101 @@ function Login({ onLoggedIn }) {
     }
     setLoading(true);
     try {
-      // Connexion en une étape : nom + prénom(s) + téléphone, sans code de vérification.
-      // Si le numéro existe déjà, le backend reconnecte le même compte ; sinon il le crée.
-      const data = await apiCall("/auth/simple-login", {
-        method: "POST",
-        body: JSON.stringify({
-          nom: nom.trim(),
-          prenoms: prenoms.trim(),
-          phone: phone.replace(/\s/g, ""),
-        }),
-      });
-      onLoggedIn(data.token, data.user);
+      if (mode === "simple") {
+        // En attendant l'activation des SMS : connexion sans code
+        const data = await apiCall("/auth/simple-login", {
+          method: "POST",
+          body: JSON.stringify({ nom: nom.trim(), prenoms: prenoms.trim(), phone: cleanPhone }),
+        });
+        onLoggedIn(data.token, data.user);
+        return;
+      }
+      const data = await apiCall("/auth/request-otp", { method: "POST", body: JSON.stringify({ phone: cleanPhone }) });
+      setSentTo(data.phone || cleanPhone);
+      setDevCode(data.dev_otp || null);
+      setCode("");
+      setStep("code");
+      setWait(60);
     } catch (e) {
-      // On n'invente plus de session locale : sans vrai compte, toutes les
-      // réservations échouaient ensuite. On affiche l'erreur à l'utilisateur.
-      setError(e.message || "Connexion impossible pour le moment. Réessaie dans quelques instants.");
+      setError(e.message || "Le code n'a pas pu être envoyé. Réessayez dans quelques instants.");
     } finally {
       setLoading(false);
     }
   };
 
+  const verify = async () => {
+    setError(null);
+    if (!/^\d{6}$/.test(code)) { setError("Entrez les 6 chiffres reçus par SMS."); return; }
+    setLoading(true);
+    try {
+      const data = await apiCall("/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ phone: sentTo, code, nom: nom.trim(), prenoms: prenoms.trim() }),
+      });
+      onLoggedIn(data.token, data.user);
+    } catch (e) {
+      setError(e.message || "Code invalide.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const input = (value, set, extra = {}) => (
+    <input value={value} onChange={(e) => set(e.target.value)} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} {...extra} />
+  );
+
   return (
     <div className="pb-8 px-5 pt-6 flex flex-col items-center text-center">
       <button
         type="button"
-        onClick={() => window.taamaShowRoleChooser && window.taamaShowRoleChooser()}
-        aria-label="Retour au choix du profil"
+        onClick={() => (step === "code" ? (setStep("form"), setError(null)) : (window.taamaShowRoleChooser && window.taamaShowRoleChooser()))}
+        aria-label="Retour"
         className="self-start mb-6"
         style={{ color: "#FFFFFF", fontSize: 26, lineHeight: 1, background: "none", border: "none", padding: "6px 4px", cursor: "pointer" }}
       >←</button>
       <div className="mb-8">
-        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>Connexion</div>
-        <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>Entrez vos informations pour réserver</div>
+        <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : "Connexion"}</div>
+        <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
+          {step === "code" ? <>Entrez le code à 6 chiffres envoyé par SMS au <b style={{ color: "#FFFFFF" }}>{sentTo}</b></> : "Entrez vos informations pour réserver"}
+        </div>
       </div>
 
-      <div className="w-full flex flex-col gap-3">
-        <Field label="Nom">
-          <input
-            value={nom}
-            onChange={(e) => setNom(e.target.value)}
-            className="w-full text-sm outline-none bg-transparent"
-            style={{ color: "#1B2A4A" }}
-          />
-        </Field>
-        <Field label="Prénom(s)">
-          <input
-            value={prenoms}
-            onChange={(e) => setPrenoms(e.target.value)}
-            className="w-full text-sm outline-none bg-transparent"
-            style={{ color: "#1B2A4A" }}
-          />
-        </Field>
-        <Field label="Numéro de téléphone">
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full text-sm outline-none bg-transparent"
-            style={{ color: "#1B2A4A" }}
-          />
-        </Field>
-        <button
-          onClick={submit}
-          disabled={loading}
-          className="rounded-xl py-3 mt-2"
-          style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}
-        >
-          <span className="text-white text-sm font-medium">
-            {loading ? "Connexion en cours…" : "Se connecter"}
-          </span>
-        </button>
-        <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
-          Une fois connecté, tu resteras connecté sur cet appareil — plus besoin de ressaisir tes infos à chaque visite.
-        </p>
-      </div>
+      {mode === "unavailable" ? (
+        <p className="text-sm" style={{ color: "#FFFFFFcc" }}>La connexion est momentanément indisponible. Réessayez un peu plus tard.</p>
+      ) : step === "form" ? (
+        <div className="w-full flex flex-col gap-3">
+          <Field label="Nom">{input(nom, setNom, { autoComplete: "family-name" })}</Field>
+          <Field label="Prénom(s)">{input(prenoms, setPrenoms, { autoComplete: "given-name" })}</Field>
+          <Field label="Numéro de téléphone">{input(phone, setPhone, { type: "tel", inputMode: "tel", autoComplete: "tel" })}</Field>
+          <button onClick={sendCode} disabled={loading || !mode} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading || !mode ? 0.7 : 1 }}>
+            <span className="text-white text-sm font-medium">
+              {loading ? (mode === "simple" ? "Connexion en cours…" : "Envoi du code…") : mode === "simple" ? "Se connecter" : "Recevoir le code par SMS"}
+            </span>
+          </button>
+          <p className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
+            {mode === "simple" ? "" : "Un code vous est envoyé par SMS pour vérifier que ce numéro est bien le vôtre. "}
+            Une fois connecté, vous restez connecté sur cet appareil.
+          </p>
+        </div>
+      ) : (
+        <div className="w-full flex flex-col gap-3">
+          <Field label="Code reçu par SMS">
+            {input(code, (v) => setCode(v.replace(/\D/g, "").slice(0, 6)), { inputMode: "numeric", autoComplete: "one-time-code", placeholder: "••••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
+          </Field>
+          {devCode && <p className="text-[11px]" style={{ color: "#E8CD7A" }}>Mode test : votre code est {devCode}</p>}
+          <button onClick={verify} disabled={loading} className="rounded-xl py-3 mt-2" style={{ background: "#1B2A4A", opacity: loading ? 0.7 : 1 }}>
+            <span className="text-white text-sm font-medium">{loading ? "Vérification…" : "Valider et se connecter"}</span>
+          </button>
+          <button onClick={sendCode} disabled={loading || wait > 0} className="text-xs underline" style={{ color: wait > 0 ? "#FFFFFF66" : "#E8CD7A", background: "none", border: "none" }}>
+            {wait > 0 ? `Renvoyer le code dans ${wait} s` : "Renvoyer le code"}
+          </button>
+          <button onClick={() => { setStep("form"); setError(null); }} className="text-xs" style={{ color: "#FFFFFFb3", background: "none", border: "none" }}>
+            Changer de numéro
+          </button>
+        </div>
+      )}
 
-      {error && <p className="text-xs mt-3" style={{ color: "#A63D2F" }}>{error}</p>}
+      {error && <p className="text-xs mt-3" style={{ color: "#F2A398" }}>{error}</p>}
     </div>
   );
 }

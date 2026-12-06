@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const pool = require('../db');
 const { rateLimit } = require('../middleware/security');
+const sms = require('../utils/sms');
 
 const router = express.Router();
 const otpLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, keyFn: (req) => `${req.ip}:${req.body?.phone || ''}` });
@@ -12,24 +13,73 @@ function signUserToken(user) {
   return jwt.sign({ userId: user.id, phone: user.phone, role: 'user' }, process.env.JWT_SECRET, { expiresIn: '365d' });
 }
 
+// ---------------------------------------------------------------------------
+// Connexion des clients par code SMS (Orange SMS API, voir utils/sms.js)
+// 1. POST /auth/request-otp { phone }            -> envoie un code à 6 chiffres (valable 5 min)
+// 2. POST /auth/verify-otp  { phone, code, nom, prenoms } -> vérifie et connecte
+// Le code est stocké haché ; 5 essais faux maximum par code ; 1 envoi par minute.
+// ---------------------------------------------------------------------------
+const OTP_TTL_MS = 5 * 60 * 1000, OTP_COOLDOWN_MS = 60 * 1000, OTP_MAX_TRIES = 5;
+
+function normalizePhone(raw) {
+  let p = String(raw || '').replace(/[\s.\-()]/g, '');
+  if (p.startsWith('00')) p = '+' + p.slice(2);
+  if (/^\d{8}$/.test(p)) p = '+223' + p;            // numéro malien sans indicatif
+  if (/^223\d{8}$/.test(p)) p = '+' + p;
+  return /^\+\d{8,15}$/.test(p) ? p : null;
+}
+const hashOtp = (phone, code) => crypto.createHmac('sha256', process.env.JWT_SECRET || 'taama').update(`${phone}:${code}`).digest('hex');
+
+let otpSchemaReady = null;
+function ensureOtpSchema() {
+  if (!otpSchemaReady) {
+    otpSchemaReady = (async () => {
+      await pool.query('ALTER TABLE users ALTER COLUMN otp_code TYPE VARCHAR(64)');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_attempts INTEGER NOT NULL DEFAULT 0');
+      await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_sent_at TIMESTAMPTZ');
+    })().catch((e) => { otpSchemaReady = null; throw e; });
+  }
+  return otpSchemaReady;
+}
+
+const simpleLoginAllowed = () => !sms.isConfigured() && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_SIMPLE_LOGIN === 'true');
+
+// L'app client demande ici comment se connecter : « sms » (code par SMS) ou « simple » (en attendant le SMS)
+router.get('/config', (req, res) => {
+  res.json({ login: sms.isConfigured() ? 'sms' : simpleLoginAllowed() ? 'simple' : (process.env.NODE_ENV !== 'production' ? 'sms' : 'unavailable') });
+});
+
 router.post('/request-otp', otpLimit, async (req, res) => {
-  const phone = String(req.body?.phone || '').trim();
-  if (!/^\+?[0-9]{8,15}$/.test(phone)) return res.status(400).json({ error: 'Numéro de téléphone invalide' });
+  const phone = normalizePhone(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide' });
   if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Authentification non configurée' });
+  const isProd = process.env.NODE_ENV === 'production';
+  if (isProd && !sms.isConfigured()) return res.status(503).json({ error: "L'envoi des codes SMS n'est pas encore activé" });
 
-  const otp = String(crypto.randomInt(100000, 1000000));
-  const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+  const code = String(crypto.randomInt(100000, 1000000));
   try {
+    await ensureOtpSchema();
+    const prev = (await pool.query('SELECT otp_sent_at FROM users WHERE phone = $1', [phone])).rows[0];
+    if (prev && prev.otp_sent_at && Date.now() - new Date(prev.otp_sent_at).getTime() < OTP_COOLDOWN_MS) {
+      return res.status(429).json({ error: 'Un code vient d’être envoyé. Attendez une minute avant d’en demander un autre.' });
+    }
     await pool.query(`
-      INSERT INTO users (phone, otp_code, otp_expires_at)
-      VALUES ($1, $2, $3)
-      ON CONFLICT (phone) DO UPDATE SET otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at
-    `, [phone, otp, expiresAt]);
+      INSERT INTO users (phone, otp_code, otp_expires_at, otp_attempts, otp_sent_at)
+      VALUES ($1, $2, $3, 0, now())
+      ON CONFLICT (phone) DO UPDATE SET otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at, otp_attempts = 0, otp_sent_at = now()
+    `, [phone, hashOtp(phone, code), new Date(Date.now() + OTP_TTL_MS)]);
 
-    // En production, brancher ici le fournisseur SMS.
-    console.log(`[OTP] code généré pour ${phone}`);
-    const payload = { message: 'Code envoyé' };
-    if (process.env.NODE_ENV !== 'production') payload.dev_otp = otp;
+    const payload = { message: 'Code envoyé', phone };
+    if (sms.isConfigured()) {
+      try {
+        await sms.sendSms(phone, `Taama Sira : votre code de connexion est ${code}. Il expire dans 5 minutes. Ne le donnez à personne.`);
+      } catch (e) {
+        console.error('envoi SMS:', e.message);
+        await pool.query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL, otp_sent_at = NULL WHERE phone = $1', [phone]);
+        return res.status(502).json({ error: "Le SMS n'a pas pu être envoyé. Vérifiez le numéro et réessayez." });
+      }
+    }
+    if (!isProd) payload.dev_otp = code; // en test seulement : le code est affiché
     return res.json(payload);
   } catch (err) {
     console.error('request-otp:', err.message);
@@ -38,18 +88,32 @@ router.post('/request-otp', otpLimit, async (req, res) => {
 });
 
 router.post('/verify-otp', otpLimit, async (req, res) => {
-  const phone = String(req.body?.phone || '').trim();
+  const phone = normalizePhone(req.body?.phone);
   const code = String(req.body?.code || '').trim();
-  if (!phone || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Numéro et code requis' });
+  if (!phone || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Numéro et code à 6 chiffres requis' });
+  const nom = String(req.body?.nom || '').trim().slice(0, 70), prenoms = String(req.body?.prenoms || '').trim().slice(0, 70);
   try {
+    await ensureOtpSchema();
     const { rows } = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = rows[0];
-    if (!user || user.otp_code !== code || !user.otp_expires_at || new Date(user.otp_expires_at) < new Date()) {
-      return res.status(401).json({ error: 'Code invalide ou expiré' });
+    const expired = !user || !user.otp_code || !user.otp_expires_at || new Date(user.otp_expires_at) < new Date();
+    if (expired) return res.status(401).json({ error: 'Code expiré. Demandez un nouveau code.' });
+    const ok = crypto.timingSafeEqual(Buffer.from(hashOtp(phone, code)), Buffer.from(String(user.otp_code).padEnd(64).slice(0, 64)));
+    if (!ok) {
+      const tries = Number(user.otp_attempts || 0) + 1;
+      if (tries >= OTP_MAX_TRIES) {
+        await pool.query('UPDATE users SET otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0 WHERE id = $1', [user.id]);
+        return res.status(401).json({ error: 'Trop d’essais. Demandez un nouveau code.' });
+      }
+      await pool.query('UPDATE users SET otp_attempts = $2 WHERE id = $1', [user.id, tries]);
+      return res.status(401).json({ error: `Code incorrect. Il vous reste ${OTP_MAX_TRIES - tries} essai(s).` });
     }
-    await pool.query('UPDATE users SET phone_verified = TRUE, otp_code = NULL, otp_expires_at = NULL WHERE id = $1', [user.id]);
-    const token = signUserToken(user);
-    return res.json({ token, user: { id: user.id, phone: user.phone, full_name: user.full_name } });
+    const fullName = nom && prenoms ? `${prenoms} ${nom}` : null;
+    const up = await pool.query(
+      `UPDATE users SET phone_verified = TRUE, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0,
+         full_name = COALESCE($2, full_name) WHERE id = $1 RETURNING *`, [user.id, fullName]);
+    const u = up.rows[0];
+    return res.json({ token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
   } catch (err) {
     console.error('verify-otp:', err.message);
     return res.status(500).json({ error: 'Erreur serveur' });
@@ -58,11 +122,11 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
 
 // Connexion simple (nom + prénom + téléphone), utilisée par l'app client tant
 // qu'aucun fournisseur SMS n'est branché pour les codes OTP.
-// En production, elle n'est active que si la variable ALLOW_SIMPLE_LOGIN=true existe sur Railway.
-// Dès que l'envoi de SMS fonctionne, supprimer cette variable pour passer à la connexion par code.
+// En production, elle n'est active que si ALLOW_SIMPLE_LOGIN=true ET que les SMS ne sont pas encore configurés.
 router.post('/simple-login', async (req, res) => {
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SIMPLE_LOGIN !== 'true') {
-    return res.status(404).json({ error: 'Route indisponible en production' });
+  // Dès que l'envoi des SMS est configuré, cette connexion sans code est coupée automatiquement.
+  if (!simpleLoginAllowed()) {
+    return res.status(410).json({ error: 'La connexion se fait maintenant par code SMS. Mettez l’application à jour (rechargez la page).' });
   }
   const { nom, prenoms, phone } = req.body || {};
   if (!nom || !prenoms || !phone) return res.status(400).json({ error: 'Nom, prénom(s) et numéro de téléphone requis' });
