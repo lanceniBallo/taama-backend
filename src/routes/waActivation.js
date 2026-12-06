@@ -56,7 +56,9 @@ function normalizePhone(raw) {
 const signUserToken = (u) => jwt.sign({ userId: u.id, phone: u.phone, role: 'user' }, process.env.JWT_SECRET, { expiresIn: '365d' });
 const isProd = () => process.env.NODE_ENV === 'production';
 // SMS reçus : numéro de la puce Taama Sira + clé de signature de l'appli SMS Gateway
-const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && process.env.SMS_GATEWAY_SIGNING_KEY);
+// Protection du webhook SMS : clé de signature de l'appli (SMS_GATEWAY_SIGNING_KEY) et/ou jeton secret
+// placé dans l'adresse du webhook (SMS_GATEWAY_WEBHOOK_TOKEN : …/webhooks/sms?token=XXXX)
+const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && (process.env.SMS_GATEWAY_SIGNING_KEY || process.env.SMS_GATEWAY_WEBHOOK_TOKEN));
 const smsNumber = () => String(process.env.SMS_GATEWAY_NUMBER || '').replace(/\D/g, '');
 const available = (via) => (via === 'sms' ? smsReceiveConfigured() : whatsapp.isReceiveConfigured()) || !isProd();
 
@@ -166,14 +168,20 @@ hooks.post('/whatsapp', async (req, res) => {
 
 // SMS reçus sur la puce Taama Sira, transmis par l'appli « SMS Gateway for Android » (événement sms:received).
 // Signature : HMAC-SHA256(corps brut + X-Timestamp) avec la clé de l'appli (Paramètres > Webhooks > Signing Key).
-hooks.post('/sms', async (req, res) => {
+function smsWebhookAllowed(req) {
+  const token = process.env.SMS_GATEWAY_WEBHOOK_TOKEN;
+  if (token && token.length >= 16 && safeEqual(String(req.query.token || ''), token)) return true;
   const key = process.env.SMS_GATEWAY_SIGNING_KEY;
   const sig = String(req.headers['x-signature'] || '');
   const ts = String(req.headers['x-timestamp'] || '');
-  if (!key || !req.rawBody || !/^\d+$/.test(ts)) return res.status(403).end();
-  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return res.status(403).end(); // message trop vieux (rejeu)
+  if (!key || !req.rawBody || !/^\d+$/.test(ts)) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // message trop vieux (rejeu)
   const expected = crypto.createHmac('sha256', key).update(Buffer.concat([req.rawBody, Buffer.from(ts)])).digest('hex');
-  if (!safeEqual(sig.toLowerCase(), expected)) return res.status(403).end();
+  return safeEqual(sig.toLowerCase(), expected);
+}
+
+hooks.post('/sms', async (req, res) => {
+  if (!smsWebhookAllowed(req)) return res.status(403).end();
   res.sendStatus(200);
   try {
     await ensure();

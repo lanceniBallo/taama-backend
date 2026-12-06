@@ -53,7 +53,7 @@ function codeChannels() {
   if (whatsapp.isConfigured() || !isProd()) list.push('whatsapp');
   return list;
 }
-const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && process.env.SMS_GATEWAY_SIGNING_KEY);
+const smsReceiveConfigured = () => !!(process.env.SMS_GATEWAY_NUMBER && (process.env.SMS_GATEWAY_SIGNING_KEY || process.env.SMS_GATEWAY_WEBHOOK_TOKEN));
 const anyProviderConfigured = () => sms.isConfigured() || whatsapp.isConfigured() || whatsapp.isReceiveConfigured() || smsReceiveConfigured();
 const simpleLoginAllowed = () => !anyProviderConfigured() && (!isProd() || process.env.ALLOW_SIMPLE_LOGIN === 'true');
 
