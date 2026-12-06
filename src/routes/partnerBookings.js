@@ -27,7 +27,7 @@ router.post('/bookings/scan', async (req, res) => {
     const b = rows[0];
     if (!b) return res.json({ result: 'unknown', error: 'Billet inconnu pour votre compagnie' });
     if (b.status !== 'Confirmé') return res.json({ result: 'not_confirmed', booking: b, error: b.status === 'En attente' ? 'Réservation pas encore validée' : 'Réservation ' + String(b.status).toLowerCase() });
-    if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Billet déjà contrôlé' });
+    if (b.boarded_at) return res.json({ result: 'already', booking: b, error: 'Déjà embarqué' });
     if (req.body?.confirm) {
       const up = await pool.query(`UPDATE bookings SET boarded_at=now() WHERE id=$1 AND boarded_at IS NULL RETURNING *`, [b.id]);
       return res.json({ result: 'boarded', booking: { ...b, ...(up.rows[0] || {}) } });
