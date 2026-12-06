@@ -523,6 +523,16 @@
       </div>
     </div>
 
+    <!-- Chauffeur taxi : en ligne / hors ligne (partage de position) -->
+    <div id="driver-bar" hidden style="margin:12px 14px 0;padding:12px 14px;border-radius:14px;background:#0A1F3D;color:#fff;display:flex;align-items:center;gap:12px;flex-shrink:0">
+      <div id="driver-dot" style="width:12px;height:12px;border-radius:50%;background:#8A93A6;flex-shrink:0"></div>
+      <div style="flex:1;min-width:0">
+        <div id="driver-title" style="font-weight:800;font-size:14px">Hors ligne</div>
+        <div id="driver-sub" style="font-size:11px;color:#C9D1E0">Passez en ligne pour recevoir des courses : les clients verront votre position sur la carte.</div>
+      </div>
+      <button id="driver-toggle" style="border:none;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13px;background:#C08A3E;color:#0A1F3D;cursor:pointer;flex-shrink:0">Passer en ligne</button>
+    </div>
+
     <!-- Tab: bookings -->
     <div id="notif-banner" hidden style="margin:12px 14px 0;padding:12px 14px;border-radius:12px;background:#FFF8E7;border:1px solid #E8CD7A;flex-shrink:0">
       <div style="font-weight:800;color:#0A1F3D;font-size:13px">🔔 Recevoir une alerte à chaque nouvelle réservation</div>
@@ -941,6 +951,7 @@ async function openMain() {
   $("settings-role").textContent = "Rôle : Gérant";
   showScreen("screen-main");
   switchTab("bookings");
+  setupDriverBar();
   await fetchBookings();
   if (pushSupported && Notification.permission === "granted") enablePush(false);
   else setPushUI(false);
@@ -981,6 +992,7 @@ async function fetchBookings() {
 
 function logoutPartner() {
   state.token = null;
+  try { stopDriver(true); } catch (e) {}
   state.partner = null;
   state.category = null;
   state.selectedBooking = null;
@@ -1841,6 +1853,73 @@ async function checkTicket(code, confirm) {
 $("scan-back").addEventListener("click", closeScan);
 $("scan-check").addEventListener("click", () => { const v = $("scan-input").value.trim(); if (v) checkTicket(v, false); });
 $("scan-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { const v = e.target.value.trim(); if (v) checkTicket(v, false); } });
+
+/* ---------------- CHAUFFEUR TAXI : PARTAGE DE POSITION ---------------- */
+// Quand le chauffeur est « En ligne », sa position est envoyée toutes les 15 s environ.
+// Les clients voient alors sa moto / voiture sur la carte (position arrondie, sans nom ni numéro).
+const driver = { online: false, watch: null, last: null, sentAt: 0, beat: null };
+function setupDriverBar() {
+  const isTaxi = state.category && state.category.type === "taxi";
+  $("driver-bar").hidden = !isTaxi;
+  if (!isTaxi) { stopDriver(false); return; }
+  let wanted = false;
+  try { wanted = localStorage.getItem("taama_driver_online") === "1"; } catch (e) {}
+  if (wanted && !driver.online) startDriver(); else renderDriverBar();
+}
+function renderDriverBar(msg) {
+  $("driver-dot").style.background = driver.online ? "#34C759" : "#8A93A6";
+  $("driver-dot").style.boxShadow = driver.online ? "0 0 0 4px rgba(52,199,89,.25)" : "none";
+  $("driver-title").textContent = driver.online ? "En ligne" : "Hors ligne";
+  $("driver-sub").textContent = msg || (driver.online
+    ? "Votre position est partagée avec les clients proches. Gardez l'application ouverte."
+    : "Passez en ligne pour recevoir des courses : les clients verront votre position sur la carte.");
+  $("driver-toggle").textContent = driver.online ? "Passer hors ligne" : "Passer en ligne";
+  $("driver-toggle").style.background = driver.online ? "#FFFFFF22" : "#C08A3E";
+  $("driver-toggle").style.color = driver.online ? "#fff" : "#0A1F3D";
+}
+async function sendDriverLocation(body) {
+  try {
+    const res = await fetch(`${API_BASE}/partner/location`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "échec");
+    return true;
+  } catch (e) { renderDriverBar("Position non envoyée (" + e.message + "). Nouvel essai bientôt."); return false; }
+}
+function onDriverPosition(p) {
+  const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  const moved = !driver.last || Math.abs(pos.lat - driver.last.lat) + Math.abs(pos.lng - driver.last.lng) > 0.0004;
+  driver.last = pos;
+  if (moved || Date.now() - driver.sentAt > 15000) {
+    driver.sentAt = Date.now();
+    sendDriverLocation({ ...pos, online: true }).then((ok) => ok && renderDriverBar());
+  }
+}
+function startDriver() {
+  if (!navigator.geolocation) { renderDriverBar("Ce téléphone ne permet pas la localisation."); return; }
+  driver.online = true;
+  try { localStorage.setItem("taama_driver_online", "1"); } catch (e) {}
+  renderDriverBar("Localisation en cours…");
+  driver.watch = navigator.geolocation.watchPosition(onDriverPosition, (err) => {
+    stopDriver(true);
+    renderDriverBar(err.code === 1 ? "Autorisez la localisation pour passer en ligne." : "Position introuvable. Réessayez.");
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  // Toutes les 60 s, on renvoie la dernière position (le chauffeur reste visible même à l'arrêt)
+  driver.beat = setInterval(() => { if (driver.last) { driver.sentAt = Date.now(); sendDriverLocation({ ...driver.last, online: true }); } }, 60000);
+}
+function stopDriver(notify) {
+  if (driver.watch != null) navigator.geolocation.clearWatch(driver.watch);
+  if (driver.beat) clearInterval(driver.beat);
+  driver.watch = null; driver.beat = null;
+  const was = driver.online;
+  driver.online = false;
+  if (notify) { try { localStorage.setItem("taama_driver_online", "0"); } catch (e) {} }
+  if (was && notify && state.token) sendDriverLocation({ online: false });
+  if ($("driver-bar")) renderDriverBar();
+}
+$("driver-toggle").addEventListener("click", () => { if (driver.online) stopDriver(true); else startDriver(); });
 
 /* ---------------- INIT ---------------- */
 (function init() {

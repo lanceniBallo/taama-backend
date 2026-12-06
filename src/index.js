@@ -87,6 +87,9 @@ app.use('/auth',require('./routes/account')); // DELETE /auth/me : suppression d
 app.use('/admin', require('./routes/adminEventsStream')); // temps réel pour l'app Admin
 app.use('/admin', require('./routes/adminReset')); // remise à zéro avant lancement
 app.use('/admin', adminBookingsRoutes);
+const driverLocation=require('./routes/driverLocation');
+app.use('/partner',driverLocation.partner); // position en direct des chauffeurs taxi
+app.use('/taxi',driverLocation.pub);
 app.use('/partner',partnerBookingsRoutes);
 app.use('/partner', partnerListingsRoutes);
 app.use('/admin',adminPartnersRoutes);

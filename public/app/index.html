@@ -43,9 +43,10 @@
   .ts-radar .dot { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #C08A3E; border: 3px solid #fff; box-shadow: 0 0 12px rgba(232,205,122,.9); }
   @keyframes tsRadarRing { 0% { transform: scale(.15); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
   @keyframes tsRadarSweep { to { transform: rotate(360deg); } }
+  .ts-car { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 22px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); transition: transform 1s; }
   .ts-me { width: 26px; height: 26px; border-radius: 50%; background: rgba(66,133,244,.25); display: flex; align-items: center; justify-content: center; }
   .ts-me span { width: 14px; height: 14px; border-radius: 50%; background: #4C8DF6; border: 3px solid #fff; box-shadow: 0 0 8px rgba(76,141,246,.8); }
-  .ts-eta { background: #fff; color: #0A1F3D; font: 700 12px/1 system-ui, sans-serif; padding: 6px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+  .ts-eta { width: max-content; background: #fff; color: #0A1F3D; font: 700 12px/1 system-ui, sans-serif; padding: 6px 8px; border-radius: 10px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
   .ts-flag { width: 30px; height: 30px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
   .ts-dest-label { width: max-content; background: #0A1F3D; color: #fff; font: 600 13px/1.25 system-ui, sans-serif; padding: 8px 12px; border-radius: 12px; white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.45); border: 1px solid rgba(232,205,122,.4); }
   .ts-fab { width: 52px; height: 52px; border-radius: 50%; background: #0A1F3D; color: #E8CD7A; font-size: 24px; border: none; box-shadow: 0 6px 18px rgba(0,0,0,.45); cursor: pointer; }
@@ -1746,7 +1747,7 @@ async function geocodeMali(q) {
   return j && j[0] ? [Number(j[0].lat), Number(j[0].lon)] : null;
 }
 
-function RealMap({ pickupPos, destPos, route, vehicleEmoji, showVehicle, radar, destLabel, etaText, bottomPad = 0 }) {
+function RealMap({ pickupPos, destPos, route, vehicleEmoji, showVehicle, radar, destLabel, etaText, bottomPad = 0, drivers = [] }) {
   const box = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
@@ -1787,14 +1788,18 @@ function RealMap({ pickupPos, destPos, route, vehicleEmoji, showVehicle, radar, 
       } else {
         map.current.setView(me, radar ? 15 : 16);
       }
-      if (showVehicle && !radar) {
+      // Chauffeurs en ligne autour du client (position partagée depuis l'appli partenaire)
+      drivers.forEach((d) => {
+        L.marker([d.lat, d.lng], { interactive: false, icon: L.divIcon({ className: "", html: '<div class="ts-car">' + (d.vehicle_type === "moto" ? "🏍️" : "🚕") + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(g);
+      });
+      if (showVehicle && !radar && !drivers.length) {
         const near = [me[0] - 0.0025, me[1] - 0.003];
         L.marker(near, { icon: L.divIcon({ className: "", html: '<div style="font-size:26px;line-height:26px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))">' + vehicleEmoji + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(g);
       }
       setTimeout(() => map.current && map.current.invalidateSize(), 150);
     }).catch(() => setFailed(true));
     return () => { alive = false; };
-  }, [pickupPos && pickupPos.join(), destPos && destPos.join(), route && route.length, showVehicle, radar, vehicleEmoji, destLabel, etaText, bottomPad]);
+  }, [pickupPos && pickupPos.join(), destPos && destPos.join(), route && route.length, showVehicle, radar, vehicleEmoji, destLabel, etaText, bottomPad, drivers.map((d) => d.lat + "," + d.lng + d.vehicle_type).join("|")]);
   useEffect(() => () => { if (map.current) { map.current.remove(); map.current = null; } }, []);
   return (
     <div className="absolute inset-0" style={{ background: "#0B1526" }}>
@@ -1841,6 +1846,18 @@ function Taxi({ back, onBook }) {
   const [taxiListings, setTaxiListings] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchRound, setSearchRound] = useState(0);
+  const [drivers, setDrivers] = useState([]); // chauffeurs en ligne à proximité
+  // Chauffeurs en ligne : rafraîchis toutes les 10 secondes
+  useEffect(() => {
+    let stop = false, timer;
+    const tick = async () => {
+      const me = pickupPos || BAMAKO;
+      try { const r = await apiCall("/taxi/drivers?lat=" + me[0] + "&lng=" + me[1]); if (!stop) setDrivers(r.drivers || []); } catch (_) {}
+      if (!stop) timer = setTimeout(tick, 10000);
+    };
+    tick();
+    return () => { stop = true; clearTimeout(timer); };
+  }, [pickupPos && pickupPos.join()]);
   // Position GPS du client (avec son accord)
   useEffect(() => {
     if (!navigator.geolocation) return;
@@ -1867,11 +1884,17 @@ function Taxi({ back, onBook }) {
     });
     return () => { done = true; };
   }, [step, searchRound, vehicleType]);
-  const findTaxiListing = (vType, dist) => taxiListings.find((l) => l.metadata?.vehicle_type === vType && l.metadata?.distance === dist) || null;
+  // Seuls les chauffeurs « En ligne » (position partagée récemment) peuvent être proposés au client
+  const onlineIds = new Set(drivers.flatMap((d) => d.listing_ids || []));
+  const findTaxiListing = (vType, dist) => taxiListings.find((l) => onlineIds.has(l.id) && l.metadata?.vehicle_type === vType && l.metadata?.distance === dist) || null;
+  const priceListing = (vType, dist) => taxiListings.find((l) => l.metadata?.vehicle_type === vType && l.metadata?.distance === dist) || null;
+  const nearest = (vType) => drivers.filter((d) => !vType || d.vehicle_type === vType)[0] || null;
+  const etaMin = (d) => (d ? Math.max(1, Math.round(d.km * 3)) : null);
 
   const gold = "#C08A3E";
   const matchedListing = findTaxiListing(vehicleType, distance);
-  const recommended = matchedListing ? Number(matchedListing.price_fcfa) : TAXI_PRICES[vehicleType][distance];
+  const pl = matchedListing || priceListing(vehicleType, distance);
+  const recommended = pl ? Number(pl.price_fcfa) : TAXI_PRICES[vehicleType][distance];
   const finalPrice = offer || recommended;
   const minPrice = Math.round(recommended * 0.7 / 50) * 50, maxPrice = Math.round(recommended * 1.5 / 50) * 50;
   useEffect(() => { setOffer(null); }, [vehicleType, distance]);
@@ -1938,8 +1961,9 @@ function Taxi({ back, onBook }) {
         showVehicle={step === "map" && !searching && !!matchedListing}
         radar={step === "map" && searching}
         destLabel={step !== "form" && destination ? destination : null}
-        etaText={step === "form" && locating ? "…" : null}
+        etaText={step === "form" ? (locating ? "…" : nearest() ? etaMin(nearest()) + " min" : null) : null}
         bottomPad={sheetH}
+        drivers={step === "map" && searching ? [] : drivers.filter((d) => step === "form" || d.vehicle_type === vehicleType)}
       />
 
       <button
@@ -1999,7 +2023,7 @@ function Taxi({ back, onBook }) {
                 <button key={v.key} onClick={() => setVehicleType(v.key)} className={"ts-veh" + (vehicleType === v.key ? " on" : "")}>
                   <span style={{ fontSize: 30 }}>{v.emoji}</span>
                   <span className="ts-veh-t">{v.label}</span>
-                  <span className="ts-row-s">👤 {v.seats}</span>
+                  <span className="ts-row-s">👤 {v.seats} · {nearest(v.key) ? etaMin(nearest(v.key)) + " min" : "aucun en ligne"}</span>
                 </button>
               ))}
             </div>
