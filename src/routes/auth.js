@@ -6,9 +6,12 @@ const { rateLimit } = require('../middleware/security');
 const sms = require('../utils/sms');
 const whatsapp = require('../utils/whatsapp');
 const activationFee = require('../utils/activationFee');
+const pinUtil = require('../utils/pin');
 
 const router = express.Router();
 const otpLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 5, keyFn: (req) => `${req.ip}:${req.body?.phone || ''}` });
+// Connexion par code personnel : le blocage du compte (5 essais faux) est géré plus bas ; ici on freine seulement les robots
+const pinLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 15, keyFn: (req) => `${req.ip}:pin` });
 
 function signUserToken(user) {
   // Le client reste connecté jusqu'à ce qu'il se déconnecte (jeton d'un an)
@@ -122,8 +125,11 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
   const code = String(req.body?.code || '').trim();
   if (!phone || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'Numéro et code à 6 chiffres requis' });
   const nom = String(req.body?.nom || '').trim().slice(0, 70), prenoms = String(req.body?.prenoms || '').trim().slice(0, 70);
+  const pin = req.body?.pin ? String(req.body.pin) : null;
+  if (pin && !pinUtil.isValidPin(pin)) return res.status(400).json({ error: 'Le code personnel doit faire 4 à 6 chiffres' });
   try {
     await ensureOtpSchema();
+    await pinUtil.ensure();
     await activationFee.ensure();
     const { rows } = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = rows[0];
@@ -143,12 +149,49 @@ router.post('/verify-otp', otpLimit, async (req, res) => {
     const up = await pool.query(
       `UPDATE users SET phone_verified = TRUE, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0,
          full_name = COALESCE($2, full_name),
-         activation_channel = COALESCE(activation_channel, otp_channel) -- 1re activation : SMS (payant) ou WhatsApp (gratuit)
-       WHERE id = $1 RETURNING *`, [user.id, fullName]);
+         activation_channel = COALESCE(activation_channel, otp_channel), -- 1re activation : SMS (payant) ou WhatsApp (gratuit)
+         pin_hash = COALESCE($3, pin_hash), pin_attempts = 0, pin_locked_until = NULL
+       WHERE id = $1 RETURNING *`, [user.id, fullName, pin ? pinUtil.hashPin(pin) : null]);
     const u = up.rows[0];
     return res.json({ token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
   } catch (err) {
     console.error('verify-otp:', err.message);
+    return res.status(500).json({ error: 'Erreur serveur' });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Connexion avec le code personnel : POST /auth/pin-login { phone, pin }
+// (le numéro a été vérifié une fois par SMS / WhatsApp lors de l'inscription)
+// ---------------------------------------------------------------------------
+router.post('/pin-login', pinLimit, async (req, res) => {
+  const phone = normalizePhone(req.body?.phone);
+  const pin = String(req.body?.pin || '');
+  if (!phone || !pinUtil.isValidPin(pin)) return res.status(400).json({ error: 'Numéro et code personnel (4 à 6 chiffres) requis' });
+  if (!process.env.JWT_SECRET) return res.status(503).json({ error: 'Authentification non configurée' });
+  try {
+    await pinUtil.ensure();
+    const u = (await pool.query('SELECT * FROM users WHERE phone = $1', [phone])).rows[0];
+    if (!u || !u.phone_verified || !u.pin_hash) {
+      return res.status(404).json({ error: 'Aucun compte activé avec ce numéro. Créez votre compte.', code: 'no_account' });
+    }
+    if (u.pin_locked_until && new Date(u.pin_locked_until) > new Date()) {
+      const min = Math.ceil((new Date(u.pin_locked_until) - Date.now()) / 60000);
+      return res.status(429).json({ error: `Trop d'essais. Réessayez dans ${min} minute(s), ou touchez « Code oublié ».` });
+    }
+    if (!pinUtil.checkPin(pin, u.pin_hash)) {
+      const tries = Number(u.pin_attempts || 0) + 1;
+      if (tries >= pinUtil.MAX_TRIES) {
+        await pool.query(`UPDATE users SET pin_attempts = 0, pin_locked_until = now() + interval '${pinUtil.LOCK_MIN} minutes' WHERE id = $1`, [u.id]);
+        return res.status(429).json({ error: `Trop d'essais. Compte bloqué ${pinUtil.LOCK_MIN} minutes. Touchez « Code oublié » pour en créer un nouveau.` });
+      }
+      await pool.query('UPDATE users SET pin_attempts = $2 WHERE id = $1', [u.id, tries]);
+      return res.status(401).json({ error: `Code incorrect. Il vous reste ${pinUtil.MAX_TRIES - tries} essai(s).` });
+    }
+    await pool.query('UPDATE users SET pin_attempts = 0, pin_locked_until = NULL WHERE id = $1', [u.id]);
+    return res.json({ token: signUserToken(u), user: { id: u.id, phone: u.phone, full_name: u.full_name } });
+  } catch (err) {
+    console.error('pin-login:', err.message);
     return res.status(500).json({ error: 'Erreur serveur' });
   }
 });
