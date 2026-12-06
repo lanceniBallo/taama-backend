@@ -35,6 +35,7 @@
     100% { box-shadow: 0 0 0 0 rgba(192,138,62,0); }
   }
   .taxi-pulse-marker { animation: taxiPulse 1.8s infinite; }
+  .ts-dark-tiles { filter: invert(1) hue-rotate(200deg) brightness(.92) contrast(.9) saturate(.6); }
   @keyframes taxiDrive {
     0% { transform: translate(0, 0); }
     50% { transform: translate(6px, -4px); }
@@ -1711,9 +1712,9 @@ function RealMap({ pickupPos, destPos, vehicleEmoji, showVehicle, moving }) {
       if (!alive || !box.current) return;
       if (!map.current) {
         map.current = L.map(box.current, { zoomControl: false, attributionControl: true }).setView(pickupPos || BAMAKO, 14);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-          maxZoom: 19, subdomains: "abcd",
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19, className: "ts-dark-tiles",
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         }).addTo(map.current);
         L.control.zoom({ position: "bottomright" }).addTo(map.current);
       }
