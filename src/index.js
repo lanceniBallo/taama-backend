@@ -36,6 +36,15 @@ app.use('/partenaire',express.static(path.join(__dirname,'..','public','partenai
   }
 }));
 
+// Page de téléchargement de l'application Android (en attendant le Play Store)
+app.get('/telecharger',(req,res,next)=>req.path==='/telecharger'?res.redirect(301,'/telecharger/'):next());
+app.use('/telecharger',express.static(path.join(__dirname,'..','public','telecharger'),{
+  setHeaders(res,file){
+    if(file.endsWith('.apk')){res.setHeader('Content-Type','application/vnd.android.package-archive');res.setHeader('Content-Disposition','attachment; filename="Taama-Sira.apk"');res.setHeader('Cache-Control','no-cache');}
+    if(file.endsWith('.html'))res.setHeader('Cache-Control','no-cache');
+  }
+}));
+
 // Application client Taama (installable sur téléphone et ordinateur)
 // Adresse : https://taama-backend-production.up.railway.app/app  (la racine "/" y renvoie)
 app.get('/',(req,res)=>res.redirect(302,'/app/'));
