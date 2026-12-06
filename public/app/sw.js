@@ -1,7 +1,7 @@
 // Taama — service worker
 // Permet l'installation sur téléphone/ordinateur et garde l'écran de l'app en cache.
 // Les données (réservations, offres…) viennent toujours du serveur, jamais du cache.
-const CACHE = "taama-client-v4";
+const CACHE = "taama-client-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {

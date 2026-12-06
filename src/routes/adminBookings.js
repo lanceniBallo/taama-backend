@@ -77,13 +77,15 @@ router.get("/refunds", requireAdmin, async (req, res) => {
       SELECT b.id, b.reference, b.price_fcfa, b.payment_method, b.payment_status, b.contact_phone, b.passenger_name,
              b.options->>'refund_requested_at' AS refund_requested_at, b.options->>'refund_due_at' AS refund_due_at,
              b.options->>'refund_reason' AS refund_reason, b.options->>'refunded_at' AS refunded_at,
+             b.refund_status, b.options->>'refund_approved_at' AS refund_approved_at,
+             b.options->>'refund_refused_at' AS refund_refused_at, b.options->>'refund_refuse_reason' AS refund_refuse_reason,
              u.full_name AS user_name, u.phone AS user_phone, l.title AS listing_title, p.name AS partner_name
       FROM bookings b
       LEFT JOIN users u ON b.user_id = u.id
       LEFT JOIN listings l ON b.listing_id = l.id
       LEFT JOIN partners p ON l.partner_id = p.id
       WHERE b.options::jsonb ? 'refund_requested_at'
-      ORDER BY (b.payment_status = 'remboursé'), b.options->>'refund_due_at'`);
+      ORDER BY CASE b.refund_status WHEN 'approuvé' THEN 0 WHEN 'demandé' THEN 1 WHEN 'refusé' THEN 3 ELSE 2 END, b.options->>'refund_due_at', b.options->>'refund_requested_at' DESC`);
     res.json({ success: true, count: rows.length, refunds: rows });
   } catch (error) {
     console.error("Erreur GET /admin/refunds :", error.message);
@@ -95,8 +97,8 @@ router.post("/bookings/:id/refunded", requireAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `UPDATE bookings SET payment_status='remboursé', refund_status='effectué', refunded_at=now(), options=COALESCE(options::jsonb,'{}'::jsonb)||jsonb_build_object('refunded_at', now()::text)
-       WHERE id=$1 AND options::jsonb ? 'refund_requested_at' RETURNING id, reference, payment_status, options`, [req.params.id]);
-    if (!rows[0]) return res.status(404).json({ success: false, error: "Aucune demande de remboursement pour cette réservation" });
+       WHERE id=$1 AND options::jsonb ? 'refund_requested_at' AND refund_status='approuvé' RETURNING id, reference, payment_status, options`, [req.params.id]);
+    if (!rows[0]) return res.status(409).json({ success: false, error: "Remboursement pas encore approuvé par la compagnie (ou déjà fait)" });
     res.json({ success: true, booking: rows[0] });
   } catch (error) {
     console.error("Erreur POST /admin/bookings/:id/refunded :", error.message);

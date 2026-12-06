@@ -1,7 +1,7 @@
 // Taama Partenaire — service worker
 // Permet l'installation sur téléphone/ordinateur et garde l'écran de l'app en cache.
 // Les données (réservations, offres…) viennent toujours du serveur, jamais du cache.
-const CACHE = "taama-partenaire-v4";
+const CACHE = "taama-partenaire-v5";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -30,8 +30,8 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (_) {}
-  e.waitUntil(self.registration.showNotification(data.title || "Taama Sira Pro — Nouvelle réservation", {
-    body: data.body || "Un client vient de réserver. Ouvrez l'app pour confirmer.",
+  e.waitUntil(self.registration.showNotification(data.title || "Taama Sira Pro", {
+    body: data.body || "Nouvelle réservation ou demande de remboursement : ouvrez l'app.",
     icon: "icon-192.png",
     badge: "badge-96.png", // petite icône de la barre d'état (Android l'affiche en une seule couleur)
     tag: "taama-booking",

@@ -72,6 +72,7 @@ app.use('/listings',listingsRoutes);
 app.use('/bookings',bookingsRoutes);
 app.use('/auth',partnerAuthRoutes);
 app.use('/auth',require('./routes/account')); // DELETE /auth/me : suppression du compte client
+app.use('/admin', require('./routes/adminEventsStream')); // temps réel pour l'app Admin
 app.use('/admin', adminBookingsRoutes);
 app.use('/partner',partnerBookingsRoutes);
 app.use('/partner', partnerListingsRoutes);
