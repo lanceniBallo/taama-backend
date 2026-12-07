@@ -57,6 +57,36 @@
   .store .tag{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--gold);color:var(--navy);border-radius:999px;padding:2px 8px}
   .ios-note{font-size:13px;color:rgba(255,255,255,.65);margin-top:10px}
 
+  /* Vignettes de publicité (gérées dans l'app Admin) */
+  #ad-rail{display:none}
+  #ad-strip{display:none;padding:28px 0 0}
+  .ad-card{display:block;position:relative;border-radius:16px;overflow:hidden;background:#13294B;color:#fff;box-shadow:0 10px 26px -16px rgba(0,0,0,.7);transition:transform .15s ease}
+  .ad-card:hover{transform:translateY(-2px)}
+  .ad-card img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+  .ad-card .ad-txt{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 12px;background:linear-gradient(180deg,rgba(10,31,61,0),rgba(10,31,61,.9))}
+  .ad-card .ad-t{font-family:'Fraunces',Georgia,serif;font-weight:600;font-size:16px;line-height:1.2}
+  .ad-card .ad-s{font-size:12px;color:rgba(255,255,255,.8);margin-top:2px}
+  .ad-tag{position:absolute;top:8px;left:8px;font-size:10px;font-weight:700;letter-spacing:.04em;background:rgba(0,0,0,.5);color:#fff;border-radius:999px;padding:2px 8px}
+  .ad-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:10px}
+  body.has-ads #ad-strip{display:block}
+  #ad-strip .ad-row{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+  #ad-strip .ad-card{flex:0 0 170px}
+  #ad-strip{background:var(--navy2)}
+  #ad-strip .wrap{padding-bottom:24px}
+  @media (min-width:1200px){
+    body.has-ads #ad-strip{display:none}
+    body.has-ads #ad-rail{display:flex;flex-direction:column;gap:14px;position:fixed;left:0;top:68px;bottom:0;width:230px;padding:20px 16px;overflow-y:auto;scrollbar-width:thin;z-index:15;
+      background:#0A1F3D;border-right:1px solid rgba(255,255,255,.07)}
+    body.has-ads main, body.has-ads footer{padding-left:230px}
+    body.has-ads .hero h1{font-size:clamp(40px,3.9vw,84px)}
+    body.has-ads .phone{width:clamp(260px,18vw,400px)}
+  }
+  @media (min-width:1500px){
+    body.has-ads #ad-rail{top:80px;width:280px;padding:24px 20px}
+    body.has-ads main, body.has-ads footer{padding-left:280px}
+    body.has-ads .wrap{max-width:calc(92vw - 280px)}
+  }
+
   /* Accueil */
   .hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(212,162,58,.20),transparent 60%),linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;overflow:hidden}
   .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-top:72px}
@@ -198,6 +228,8 @@
   </div>
 </header>
 
+<aside id="ad-rail" aria-label="Annonces"><div class="ad-label">Annonces</div></aside>
+
 <main>
   <div class="hero">
     <div class="wrap hero-grid">
@@ -217,6 +249,8 @@
       <div class="phone"><img src="assets/appli-accueil.jpg" alt="Écran d'accueil de l'appli Taama Sira"></div>
     </div>
   </div>
+
+  <section id="ad-strip" aria-label="Annonces"><div class="wrap"><div class="ad-label">Annonces</div><div class="ad-row"></div></div></section>
 
   <section id="services">
     <div class="wrap">
@@ -405,5 +439,38 @@
   </div>
 </footer>
 <script>document.getElementById('y').textContent=new Date().getFullYear();</script>
+<script>
+// Vignettes de publicité : chargées depuis le serveur Taama Sira (gérées dans l'app Admin)
+(function () {
+  var API = "https://app.taamasira.com";
+  var SERVICES = { hotels: 1, tickets: 1, taxi: 1, vehicles: 1, insurance: 1, mybookings: 1 };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function href(a) {
+    if (a.link_type === "service" && SERVICES[a.link]) return API + "/app/?client&s=" + a.link;
+    if (a.link_type === "url" && /^https:\/\//.test(a.link)) return a.link;
+    if (a.link_type === "whatsapp" && /^\d{8,15}$/.test(a.link)) return "https://wa.me/" + a.link;
+    return "";
+  }
+  function card(a) {
+    var h = href(a), img = /^\/media\//.test(a.image_url) ? API + a.image_url : a.image_url;
+    var inner = '<span class="ad-tag">Annonce</span><img src="' + esc(img) + '" alt="' + esc(a.title || "Annonce") + '" loading="lazy">' +
+      ((a.title || a.subtitle) ? '<div class="ad-txt">' + (a.title ? '<div class="ad-t">' + esc(a.title) + '</div>' : '') + (a.subtitle ? '<div class="ad-s">' + esc(a.subtitle) + '</div>' : '') + '</div>' : '');
+    return h ? '<a class="ad-card" data-ad="' + a.id + '" href="' + esc(h) + '"' + (a.link_type === "service" ? '' : ' target="_blank" rel="noopener sponsored"') + '>' + inner + '</a>'
+             : '<div class="ad-card">' + inner + '</div>';
+  }
+  fetch(API + "/ads?place=side").then(function (r) { return r.ok ? r.json() : []; }).then(function (ads) {
+    if (!Array.isArray(ads) || !ads.length) return;
+    var html = ads.map(card).join("");
+    document.getElementById("ad-rail").insertAdjacentHTML("beforeend", html);
+    document.querySelector("#ad-strip .ad-row").innerHTML = html;
+    document.body.classList.add("has-ads");
+    document.querySelectorAll("[data-ad]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        try { navigator.sendBeacon ? navigator.sendBeacon(API + "/ads/" + el.getAttribute("data-ad") + "/click") : fetch(API + "/ads/" + el.getAttribute("data-ad") + "/click", { method: "POST", keepalive: true }); } catch (e) {}
+      });
+    });
+  }).catch(function () {});
+})();
+</script>
 </body>
 </html>
