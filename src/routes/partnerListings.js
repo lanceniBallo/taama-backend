@@ -127,6 +127,29 @@ router.patch("/listings/:id", requirePartnerAuth, async (req, res) => {
   }
 });
 
+// PATCH /partner/listings/:id/photos -> changer seulement les photos (aussi pour une offre déjà validée :
+// elle reste en ligne, l'admin est prévenu)
+router.patch("/listings/:id/photos", requirePartnerAuth, async (req, res) => {
+  try {
+    const photos = cleanPhotos({ photos: req.body && req.body.photos });
+    if (!photos) return res.status(400).json({ error: "Liste de photos invalide" });
+    const { rows } = await pool.query(
+      `UPDATE listings SET
+        metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{photos}', $1::jsonb),
+        image_url = $2
+      WHERE id = $3 AND partner_id = $4
+      RETURNING *`,
+      [JSON.stringify(photos), photos[0] || null, req.params.id, req.partnerId]
+    );
+    if (!rows[0]) return res.status(404).json({ error: "Offre introuvable" });
+    adminEvents.emit("listing", { id: rows[0].id, title: rows[0].title, photos: photos.length });
+    res.json(rows[0]);
+  } catch (error) {
+    console.error("Erreur PATCH /partner/listings/:id/photos :", error.message);
+    res.status(500).json({ error: "Impossible de modifier les photos" });
+  }
+});
+
 // DELETE /partner/listings/:id -> retirer une offre (uniquement si pas encore validée)
 router.delete("/listings/:id", requirePartnerAuth, async (req, res) => {
   try {

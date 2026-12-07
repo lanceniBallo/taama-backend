@@ -1095,13 +1095,22 @@ function renderOffersTab() {
       </div>
       <div class="offer-price">${money(o.price_fcfa)}</div>
       ${o.status === "rejetee" && o.rejection_reason ? `<div class="offer-reason">Motif : ${esc(o.rejection_reason)}</div>` : ""}
+      ${offerHasPhotos() ? offerPhotosRow(o) : ""}
     </div>
   `).join("");
+  document.querySelectorAll("[data-photos-for]").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const offer = OFFERS.find(o => String(o.id) === btn.dataset.photosFor);
+      if (offer) openOfferForm(offer, { photosOnly: true });
+    });
+  });
   document.querySelectorAll(".offer-card").forEach(card => {
     card.addEventListener("click", () => {
       const offer = OFFERS.find(o => String(o.id) === card.dataset.id);
       if (!offer) return;
       if (offer.status === "validee") {
+        if (offerHasPhotos()) { openOfferForm(offer, { photosOnly: true }); return; }
         toast("Cette offre est déjà validée. Contacte Taama Sira pour la modifier.");
         return;
       }
@@ -1113,16 +1122,37 @@ function renderOffersTab() {
 $("offer-new-btn").addEventListener("click", () => openOfferForm(null));
 $("offer-form-back").addEventListener("click", () => showScreen("screen-main"));
 
+// Le secteur du partenaire permet-il des photos (hôtel, appartement, véhicule) ?
+function offerHasPhotos() {
+  return offerFieldsForCurrentPartner().some(f => f.type === "photos");
+}
+function offerPhotos(o) {
+  const m = (o && o.metadata) || {};
+  return Array.isArray(m.photos) ? m.photos : (o && o.image_url ? [o.image_url] : []);
+}
+function offerPhotosRow(o) {
+  const ph = offerPhotos(o);
+  const thumbs = ph.slice(0, 4).map(u => `<img src="${esc(photoSrc(u))}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;" />`).join("");
+  return `<div style="display:flex;align-items:center;gap:6px;margin-top:10px;">
+    ${thumbs}
+    <button type="button" data-photos-for="${esc(o.id)}" style="margin-left:auto;border:1.5px solid #D4AF37;background:#FFF8E1;color:#1B2A4A;font-weight:700;font-size:12.5px;border-radius:10px;padding:8px 12px;cursor:pointer;">
+      📷 ${ph.length ? "Modifier les photos (" + ph.length + "/6)" : "Ajouter des photos"}
+    </button></div>`;
+}
+
 function offerFieldsForCurrentPartner() {
   return OFFER_FIELDS[state.category.type] || OFFER_FIELDS.hotel;
 }
 
-function openOfferForm(existingOffer) {
+let photosOnlyMode = false;
+function openOfferForm(existingOffer, opts) {
   editingOfferId = existingOffer ? existingOffer.id : null;
-  $("offer-form-title").textContent = existingOffer ? "Modifier l'offre" : "Nouvelle offre";
+  photosOnlyMode = !!(existingOffer && opts && opts.photosOnly);
+  $("offer-form-title").textContent = photosOnlyMode ? "Photos de l'offre" : (existingOffer ? "Modifier l'offre" : "Nouvelle offre");
   $("offer-form-error").textContent = "";
+  $("offer-form-submit").textContent = photosOnlyMode ? "Enregistrer les photos" : "Envoyer à Taama Sira pour validation";
 
-  const fields = offerFieldsForCurrentPartner();
+  const fields = offerFieldsForCurrentPartner().filter(f => !photosOnlyMode || f.type === "photos");
   const meta = (existingOffer && existingOffer.metadata) || {};
   const partnerName = state.partner ? state.partner.name : "";
 
@@ -1169,6 +1199,32 @@ function openOfferForm(existingOffer) {
   }
 
   showScreen("screen-offer-form");
+}
+
+// Enregistre seulement les photos : l'offre garde son statut (une offre validée reste en ligne)
+async function savePhotosOnly() {
+  if (photosUploading > 0) {
+    $("offer-form-error").textContent = "Patientez, les photos sont encore en cours d'envoi…";
+    return;
+  }
+  const btn = $("offer-form-submit");
+  btn.textContent = "Enregistrement…";
+  try {
+    const res = await fetch(`${API_BASE}/partner/listings/${editingOfferId}/photos`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ photos: formPhotos.slice(0, MAX_PHOTOS) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $("offer-form-error").textContent = data.error || "Erreur lors de l'enregistrement."; return; }
+    toast("Photos enregistrées");
+    showScreen("screen-main");
+    await fetchOffers();
+  } catch (err) {
+    $("offer-form-error").textContent = "Erreur de connexion au serveur.";
+  } finally {
+    btn.textContent = "Enregistrer les photos";
+  }
 }
 
 // ---------- Photos de l'offre (jusqu'à 6) ----------
@@ -1253,6 +1309,7 @@ async function addPhotos(files) {
 }
 
 $("offer-form-submit").addEventListener("click", async () => {
+  if (photosOnlyMode) return savePhotosOnly();
   const fields = offerFieldsForCurrentPartner();
   const payload = { metadata: {} };
   let missing = false;
