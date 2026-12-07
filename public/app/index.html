@@ -354,7 +354,7 @@ async function fetchListings(type) {
       id: l.id,
       name: l.title,
       title: l.title,
-      zone: m.city || "",
+      zone: [m.address, m.city].filter(Boolean).join(", "), // quartier, ville
       city: m.city || "",
       address: m.address || "",
       stars: m.room_type || "",
