@@ -1,5 +1,5 @@
 // Publicités affichées dans la bannière d'accueil de l'appli client (carrousel)
-//   GET    /ads                     (public)  publicités actives, dans l'ordre
+//   GET    /ads[?place=side]        (public)  publicités actives (bannière de l'appli, ou vignettes du site)
 //   GET    /admin/ads               (admin)   toutes les publicités
 //   POST   /admin/ads/image         (admin)   envoi d'une image (corps = l'image) -> { url }
 //   POST   /admin/ads               (admin)   créer
@@ -27,7 +27,10 @@ function ensure() {
       starts_on DATE,
       ends_on DATE,
       clicks INT NOT NULL DEFAULT 0,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch((e) => { ready = null; throw e; });
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
+      // Emplacement : bannière de l'appli, vignette à gauche du site, ou les deux
+      .then(() => pool.query("ALTER TABLE ads ADD COLUMN IF NOT EXISTS placement TEXT NOT NULL DEFAULT 'banner'"))
+      .catch((e) => { ready = null; throw e; });
   }
   return ready;
 }
@@ -53,6 +56,7 @@ function clean(b, partial) {
     if (t === 'none') link = '';
     out.link_type = t; out.link = link;
   }
+  if (!partial || 'placement' in b) out.placement = ['banner', 'side', 'both'].includes(b.placement) ? b.placement : 'banner';
   if ('is_active' in b) out.is_active = !!b.is_active;
   if ('sort_order' in b) out.sort_order = Math.max(-1000, Math.min(1000, Math.round(Number(b.sort_order) || 0)));
   for (const k of ['starts_on', 'ends_on']) {
@@ -63,12 +67,14 @@ function clean(b, partial) {
 const fail = (res, e) => { if (!e.status) console.error('ads:', e.message); res.status(e.status || 500).json({ error: e.status ? e.message : 'Erreur serveur' }); };
 
 const pub = express.Router();
-pub.get('/', async (_req, res) => {
+// ?place=side pour les vignettes du site ; par défaut la bannière de l'appli
+pub.get('/', async (req, res) => {
   try {
     await ensure();
+    const place = req.query.place === 'side' ? 'side' : 'banner';
     const { rows } = await pool.query(`SELECT id, title, subtitle, image_url, link_type, link FROM ads
-      WHERE is_active AND (starts_on IS NULL OR starts_on <= CURRENT_DATE) AND (ends_on IS NULL OR ends_on >= CURRENT_DATE)
-      ORDER BY sort_order, id DESC LIMIT 10`);
+      WHERE is_active AND placement IN ($1, 'both') AND (starts_on IS NULL OR starts_on <= CURRENT_DATE) AND (ends_on IS NULL OR ends_on >= CURRENT_DATE)
+      ORDER BY sort_order, id DESC LIMIT 12`, [place]);
     res.set('Cache-Control', 'public, max-age=60');
     res.json(rows);
   } catch (e) { fail(res, e); }
@@ -93,9 +99,9 @@ admin.post('/ads', requireAdmin, async (req, res) => {
   try {
     await ensure();
     const a = clean(req.body || {}, false);
-    const { rows } = await pool.query(`INSERT INTO ads (title, subtitle, advertiser, image_url, link_type, link, is_active, sort_order, starts_on, ends_on)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
-      [a.title, a.subtitle, a.advertiser, a.image_url, a.link_type, a.link, a.is_active !== false, a.sort_order || 0, a.starts_on || null, a.ends_on || null]);
+    const { rows } = await pool.query(`INSERT INTO ads (title, subtitle, advertiser, image_url, link_type, link, is_active, sort_order, starts_on, ends_on, placement)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [a.title, a.subtitle, a.advertiser, a.image_url, a.link_type, a.link, a.is_active !== false, a.sort_order || 0, a.starts_on || null, a.ends_on || null, a.placement]);
     res.status(201).json(rows[0]);
   } catch (e) { fail(res, e); }
 });

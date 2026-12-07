@@ -22,6 +22,9 @@ const {rateLimit}=require('./middleware/security');
 
 const app=express();
 const allowedOrigins=(process.env.CORS_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean);
+// Publicités : lisibles aussi par le site vitrine taamasira.com (vignettes), avant le filtre CORS général
+const ads=require('./routes/ads');
+app.use('/ads',cors({origin:['https://taamasira.com','https://www.taamasira.com','https://app.taamasira.com']}),ads.pub);
 app.use(cors({origin(origin,cb){if(!origin||allowedOrigins.length===0||allowedOrigins.includes(origin))return cb(null,true);return cb(new Error('Origin non autorisée'));}}));
 app.use(express.json({limit:'1mb',verify:(req,res,buf)=>{if(req.originalUrl.startsWith('/webhooks/'))req.rawBody=buf;}})); // corps brut gardé pour vérifier la signature Meta
 app.use(rateLimit({windowMs:60_000,max:300}));
@@ -98,8 +101,6 @@ app.use('/partner', partnerListingsRoutes);
 app.use('/admin',adminPartnersRoutes);
 app.use('/admin', adminFinancesRoutes);
 app.use('/admin', adminListingsRoutes);
-const ads=require('./routes/ads');
-app.use('/ads', ads.pub); // publicités de la bannière d'accueil
 app.use('/admin', ads.admin); // gestion des publicités
 app.use('/admin', adminSettingsRoutes); // Paramètres > Taux de commission
 app.use('/partner/finance',partnerFinanceRoutes);
