@@ -75,4 +75,13 @@ function cleanPhotos(metadata) {
   return photos;
 }
 
-module.exports = { partner, pub, cleanPhotos };
+// Enregistre une image (déjà lue en mémoire) sans partenaire : utilisé pour les publicités de l'admin
+async function saveImage(buf) {
+  const mime = sniff(buf);
+  if (!mime) { const e = new Error('Format non accepté (JPEG, PNG ou WebP)'); e.status = 415; throw e; }
+  await ensure();
+  const { rows } = await pool.query('INSERT INTO media (partner_id, mime, data) VALUES (NULL,$1,$2) RETURNING id', [mime, buf]);
+  return `/media/${rows[0].id}`;
+}
+
+module.exports = { partner, pub, cleanPhotos, saveImage };

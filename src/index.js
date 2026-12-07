@@ -98,6 +98,9 @@ app.use('/partner', partnerListingsRoutes);
 app.use('/admin',adminPartnersRoutes);
 app.use('/admin', adminFinancesRoutes);
 app.use('/admin', adminListingsRoutes);
+const ads=require('./routes/ads');
+app.use('/ads', ads.pub); // publicités de la bannière d'accueil
+app.use('/admin', ads.admin); // gestion des publicités
 app.use('/admin', adminSettingsRoutes); // Paramètres > Taux de commission
 app.use('/partner/finance',partnerFinanceRoutes);
 app.use('/partner',partnerPushRoutes);
