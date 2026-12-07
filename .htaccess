@@ -1,6 +1,8 @@
 # Taama Sira – site vitrine
 Options -Indexes
 DirectoryIndex index.html
+# Ne jamais servir les fichiers internes de git
+RedirectMatch 404 /\.git
 <IfModule mod_rewrite.c>
 RewriteEngine On
 RewriteCond %{HTTPS} off
