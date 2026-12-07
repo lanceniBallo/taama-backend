@@ -594,16 +594,16 @@ function TaamaLogo({ size }) {
 function DesktopNav({ go, onLogout, current }) {
   return (
     <header className="hidden lg:block sticky top-0 z-20" style={{ background: "#0F1B31ee", backdropFilter: "blur(8px)", borderBottom: "1px solid #FFFFFF14" }}>
-      <div className="max-w-6xl mx-auto px-8 h-16 flex items-center gap-8">
-        <button onClick={() => go("home")} aria-label="Accueil"><TaamaLogo size={26} /></button>
+      <div className="max-w-6xl mx-auto px-8 h-16 flex items-center gap-6" style={{ whiteSpace: "nowrap" }}>
+        <button onClick={() => go("home")} aria-label="Accueil" style={{ flexShrink: 0 }}><TaamaLogo size={26} /></button>
         <nav className="flex items-center gap-1 text-sm">
           {NAV_LINKS.map((l) => (
             <button key={l.to} onClick={() => go(l.to)} className="px-3 py-1.5 rounded-full transition-colors hover:text-white"
               style={{ color: current === l.to ? "#FFFFFF" : "#FFFFFFb3", background: current === l.to ? "#FFFFFF14" : "transparent" }}>{l.label}</button>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
-          <a href="https://taamasira.com" className="text-sm px-3 py-2 rounded-full hover:text-white" style={{ color: "#FFFFFFb3" }}>🌐 Site taamasira.com</a>
+        <div className="ml-auto flex items-center gap-2">
+          <a href="https://taamasira.com" className="text-sm px-3 py-2 rounded-full hover:text-white" style={{ color: "#FFFFFFb3" }} title="taamasira.com">🌐 Site web</a>
           <button onClick={() => go("mybookings")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#C08A3E", color: "#fff" }}>📋 Mes réservations</button>
           <button onClick={() => go("profile")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#FFFFFF14", color: "#fff" }}>👤 Profil</button>
           <button onClick={onLogout} className="text-sm px-3 py-2 rounded-full" style={{ color: "#E08A7E" }}>Se déconnecter</button>
@@ -1153,6 +1153,65 @@ function ChangePin({ back, token }) {
   );
 }
 
+// ---------- Publicités (carrousel de la bannière d'accueil) ----------
+// Les publicités sont gérées dans l'app Admin ; la bannière Taama Sira reste la dernière diapo.
+let ADS_CACHE = null;
+function loadAds() {
+  if (!ADS_CACHE) ADS_CACHE = apiCall("/ads").then((r) => (Array.isArray(r) ? r : [])).catch(() => []);
+  return ADS_CACHE;
+}
+function openAd(ad, go) {
+  try { fetch(API_BASE + "/ads/" + ad.id + "/click", { method: "POST" }); } catch (_) {}
+  if (ad.link_type === "service" && ad.link) go(ad.link);
+  else if (ad.link_type === "url" && /^https:\/\//.test(ad.link)) window.open(ad.link, "_blank", "noopener");
+  else if (ad.link_type === "whatsapp" && ad.link) window.open("https://wa.me/" + ad.link, "_blank", "noopener");
+}
+function AdCarousel({ go, height, radius, big, children }) {
+  const [ads, setAds] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const ref = useRef(null);
+  const paused = useRef(false);
+  useEffect(() => { let live = true; loadAds().then((r) => live && setAds(r)); return () => { live = false; }; }, []);
+  const count = ads.length + 1;
+  const goTo = (i) => { const el = ref.current; if (el) el.scrollTo({ left: i * el.clientWidth, behavior: "smooth" }); };
+  useEffect(() => {
+    if (count < 2) return;
+    const t = setInterval(() => { if (!paused.current) goTo((idx + 1) % count); }, 5000);
+    return () => clearInterval(t);
+  }, [idx, count]);
+  const onScroll = () => { const el = ref.current; if (el) setIdx(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); };
+  if (!ads.length) return children;
+  return (
+    <div style={{ position: "relative", height, borderRadius: radius, overflow: "hidden", background: "#1B2A4A" }}
+      onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }} onTouchStart={() => { paused.current = true; }} onTouchEnd={() => { setTimeout(() => { paused.current = false; }, 4000); }}>
+      <div ref={ref} onScroll={onScroll} style={{ display: "flex", height: "100%", overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none" }}>
+        {ads.map((ad) => (
+          <button key={ad.id} onClick={() => openAd(ad, go)} aria-label={ad.title || "Publicité"}
+            style={{ position: "relative", flex: "0 0 100%", height: "100%", scrollSnapAlign: "start", border: 0, padding: 0, textAlign: "left", cursor: ad.link_type === "none" ? "default" : "pointer", background: "#1B2A4A" }}>
+            <img src={mediaUrl(ad.image_url)} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            {(ad.title || ad.subtitle) && (
+              <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: big ? 48 : 16,
+                background: big ? "linear-gradient(90deg, rgba(10,31,61,.8) 0%, rgba(10,31,61,.1) 70%)" : "linear-gradient(180deg, rgba(10,31,61,0) 30%, rgba(10,31,61,.8) 100%)" }}>
+                {ad.title && <div className="text-white leading-tight" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: big ? 44 : 20, maxWidth: big ? 620 : "none" }}>{ad.title}</div>}
+                {ad.subtitle && <div style={{ color: "rgba(255,255,255,.85)", fontSize: big ? 16 : 12, marginTop: 4 }}>{ad.subtitle}</div>}
+              </div>
+            )}
+            <span style={{ position: "absolute", top: 10, left: 10, fontSize: 10, fontWeight: 700, letterSpacing: ".04em", color: "#fff", background: "rgba(0,0,0,.45)", borderRadius: 999, padding: "2px 8px" }}>Annonce</span>
+          </button>
+        ))}
+        <div style={{ flex: "0 0 100%", height: "100%", scrollSnapAlign: "start" }}>
+          {React.cloneElement(children, { style: { ...(children.props.style || {}), height: "100%", borderRadius: 0 } })}
+        </div>
+      </div>
+      <div style={{ position: "absolute", bottom: 8, left: 0, right: 0, display: "flex", justifyContent: "center", gap: 6, pointerEvents: "none" }}>
+        {Array.from({ length: count }).map((_, i) => (
+          <span key={i} style={{ width: i === idx ? 16 : 6, height: 6, borderRadius: 999, background: i === idx ? "#E8A33D" : "rgba(255,255,255,.55)", transition: "width .2s" }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
   const SERVICES = [
     { emoji: "✈️", label: "Billets", sub: "Bus & avion", color: "#C08A3E", to: "tickets" },
@@ -1211,12 +1270,14 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         </div>
 
         <div className="px-5">
+          <AdCarousel go={go} height={144} radius={16} big={false}>
           <Photo src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=900&q=70" fallbackColor="#1B2A4A" className="rounded-2xl h-36">
-            <div className="h-full flex flex-col justify-end p-4">
-              <div className="text-white text-xl leading-tight" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages</div>
-              <div className="text-white/80 text-xs mt-1">Billets, taxi, hôtels, véhicules et assurance</div>
-            </div>
-          </Photo>
+              <div className="h-full flex flex-col justify-end p-4">
+                <div className="text-white text-xl leading-tight" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages</div>
+                <div className="text-white/80 text-xs mt-1">Billets, taxi, hôtels, véhicules et assurance</div>
+              </div>
+            </Photo>
+          </AdCarousel>
         </div>
 
         <div className="px-5 mt-6">
@@ -1265,16 +1326,18 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         <DesktopNav go={go} onLogout={onLogout} current="home" />
 
         <section className="max-w-6xl mx-auto px-8 pt-8">
+          <AdCarousel go={go} height={340} radius={24} big={true}>
           <Photo src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=70" fallbackColor="#1B2A4A" className="rounded-3xl h-[340px]">
-            <div className="h-full flex flex-col justify-end p-12" style={{ background: "linear-gradient(90deg, rgba(10,31,61,.85) 0%, rgba(10,31,61,.2) 70%)" }}>
-              <div className="text-white text-5xl leading-tight max-w-xl" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages au Mali, en quelques clics</div>
-              <div className="text-white/80 text-base mt-3">Billets de bus et d'avion, taxi, hôtels, location de véhicules et assurance auto.</div>
-              <div className="flex gap-3 mt-6">
-                <button onClick={() => go("tickets")} className="px-6 py-3 rounded-full text-sm font-semibold" style={{ background: "#C08A3E", color: "#fff" }}>Réserver un billet</button>
-                <button onClick={() => go("hotels")} className="px-6 py-3 rounded-full text-sm font-semibold" style={{ background: "#FFFFFF", color: "#1B2A4A" }}>Trouver un hôtel</button>
+              <div className="h-full flex flex-col justify-end p-12" style={{ background: "linear-gradient(90deg, rgba(10,31,61,.85) 0%, rgba(10,31,61,.2) 70%)" }}>
+                <div className="text-white text-5xl leading-tight max-w-xl" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages au Mali, en quelques clics</div>
+                <div className="text-white/80 text-base mt-3">Billets de bus et d'avion, taxi, hôtels, location de véhicules et assurance auto.</div>
+                <div className="flex gap-3 mt-6">
+                  <button onClick={() => go("tickets")} className="px-6 py-3 rounded-full text-sm font-semibold" style={{ background: "#C08A3E", color: "#fff" }}>Réserver un billet</button>
+                  <button onClick={() => go("hotels")} className="px-6 py-3 rounded-full text-sm font-semibold" style={{ background: "#FFFFFF", color: "#1B2A4A" }}>Trouver un hôtel</button>
+                </div>
               </div>
-            </div>
-          </Photo>
+            </Photo>
+          </AdCarousel>
         </section>
 
         <section className="max-w-6xl mx-auto px-8 mt-12">
