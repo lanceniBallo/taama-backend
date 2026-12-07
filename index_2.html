@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Taama Sira Partenaire</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0A1F3D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Taama Sira Pro">
+<style>
+  :root {
+    --navy: #0A1F3D;
+    --navy-deep: #071528;
+    --navy-light: #132B4D;
+    --gold: #D4AF37;
+    --gold-soft: #E8CD7A;
+    --cream: #F5F1E8;
+    --clay: #B5652E;
+    --success: #2E7D32;
+    --danger: #B33A3A;
+    --muted: #8A94A6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--navy-deep);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    position: fixed; inset: 0;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--navy);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .screen { flex: 1; display: none; flex-direction: column; overflow: hidden; animation: fadeIn .25s ease; }
+  .screen.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px);} to { opacity:1; transform:none; } }
+
+  .statusbar {
+    display:flex; justify-content:space-between; padding: 14px 22px 4px;
+    font-size:12px; font-weight:600; color:#fff; flex-shrink:0;
+  }
+  .bogolan { display:flex; justify-content:center; gap:6px; padding:8px 0; opacity:.5; }
+  .bogolan span { width:5px; height:5px; background:var(--gold); transform:rotate(45deg); display:block; }
+
+  /* ---------- Sector select ---------- */
+  #screen-select .header { padding: 10px 22px 4px; flex-shrink:0; }
+  #screen-select h1 { font-family: Georgia, serif; font-size:22px; color:#fff; margin:0; }
+  #screen-select p { color:#96A5C2; font-size:12.5px; margin:6px 0 0; }
+  .grid {
+    flex:1; overflow-y:auto; padding: 12px 18px 24px;
+    display:grid; grid-template-columns: 1fr 1fr; gap:12px;
+    align-content:start;
+  }
+  .tile {
+    background: var(--navy-light); border:1px solid #1E3A5F; border-radius:14px;
+    padding: 20px 10px; text-align:center; cursor:pointer; transition: transform .12s, border-color .12s;
+  }
+  .tile:active { transform: scale(0.96); border-color: var(--gold); }
+  .tile .icon-circle {
+    width:48px; height:48px; border-radius:24px; background:var(--navy-deep);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 10px; font-size:21px;
+  }
+  .tile .tile-label { color:#fff; font-size:12px; font-weight:600; line-height:1.3; }
+
+  .install-box { margin: 0 18px 18px; padding: 14px 16px; border-radius: 14px; background: var(--navy-light); border: 1px solid var(--gold); flex-shrink:0; }
+  .install-title { color: var(--gold-soft); font-weight: 700; font-size: 13.5px; }
+  .install-text { color: #C9D3E6; font-size: 12px; line-height: 1.5; margin-top: 6px; }
+  .install-btn { margin-top: 10px; width: 100%; background: var(--gold); color: var(--navy-deep); border: none; border-radius: 10px; padding: 11px 0; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+  .install-link { color: #7C8DAE; font-size: 10.5px; margin-top: 8px; word-break: break-all; }
+  .install-link b { color: #C9D3E6; font-weight: 600; }
+
+  /* ---------- Login ---------- */
+  #screen-login .login-wrap { flex:1; display:flex; flex-direction:column; justify-content:center; padding:0 26px; }
+  .login-header { text-align:center; margin-bottom: 30px; }
+  .login-header .badge {
+    width:68px; height:68px; margin:0 auto 14px; border-radius:18px;
+    background: linear-gradient(135deg, var(--gold), var(--clay));
+    display:flex; align-items:center; justify-content:center; font-size:26px;
+  }
+  .login-header h2 { font-family: Georgia, serif; font-size:22px; color:#fff; margin:0; }
+  .login-header .sector { color: var(--gold-soft); font-size:12.5px; margin-top:5px; font-weight:600; }
+  .code-label { color:#8DA0C4; font-size:12.5px; text-align:center; margin-bottom:14px; }
+  .code-boxes { display:flex; justify-content:center; gap:7px; margin-bottom:8px; }
+  .code-boxes input {
+    width:30px; height:40px; border-radius:8px; text-align:center;
+    background: var(--navy-light); border:1.5px solid #1E3A5F; color:#fff;
+    font-family: Georgia, serif; font-size:17px; font-weight:700;
+    outline:none;
+  }
+  .code-boxes input:focus { border-color: var(--gold); }
+  .code-hint { text-align:center; color:#5C6E90; font-size:11px; margin-bottom:20px; }
+  .btn-primary {
+    background: var(--gold); border:none; border-radius:10px; padding:14px 0;
+    text-align:center; font-weight:700; color: var(--navy-deep); font-size:14.5px;
+    cursor:pointer; width:100%; margin-top:6px;
+  }
+  .btn-primary:active { opacity:.85; }
+  .btn-primary:disabled { opacity:.5; }
+  .login-help { text-align:center; color:#5C6E90; font-size:11.5px; margin-top:20px; line-height:1.5; }
+  .login-error { color:#E57373; font-size:12.5px; text-align:center; margin-top:10px; min-height:16px; }
+  .demo-codes { text-align:center; color:#4E6187; font-size:10.5px; margin-top:16px; line-height:1.6; }
+
+  /* ---------- Main (tabs) ---------- */
+  #screen-main { background: var(--cream); }
+  #driver-bar[hidden] { display: none !important; } /* bandeau « En ligne » : chauffeurs taxi seulement */
+  .top-header { background: var(--navy); padding: 16px 20px 14px; flex-shrink:0; }
+  .top-header .row { display:flex; justify-content:space-between; align-items:center; }
+  .top-header h3 { font-family: Georgia, serif; font-size:19px; color:#fff; margin:0; }
+  .top-header .sector-tag { color: var(--gold-soft); font-size:11px; margin-top:2px; }
+  .live-dot-wrap { display:flex; align-items:center; gap:5px; }
+  .live-dot { width:7px; height:7px; border-radius:4px; background:#4CAF50; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+  .live-text { color:#fff; font-size:11px; }
+
+  .tab-content { flex:1; overflow-y:auto; padding:14px; }
+  .filter-row { display:flex; gap:8px; overflow-x:auto; padding: 12px 16px 4px; flex-shrink:0; }
+  .filter-chip {
+    padding:8px 15px; border-radius:20px; background:#fff; border:1px solid #ddd;
+    font-size:12.5px; font-weight:600; color: var(--navy); white-space:nowrap; cursor:pointer; flex-shrink:0;
+  }
+  .filter-chip.active { background: var(--navy); border-color:var(--navy); color:#fff; }
+
+  .empty-state { text-align:center; color:#999; font-size:13px; margin-top:50px; }
+
+  .booking-card {
+    position:relative; background:#fff; border-radius:12px; padding:15px; margin-bottom:11px;
+    box-shadow: 0 2px 8px rgba(10,31,61,0.06); cursor:pointer; border:1px solid transparent;
+  }
+  .booking-card.is-new { border-color: var(--gold-soft); }
+  .new-badge {
+    position:absolute; top:-8px; right:12px; background:var(--gold); padding:3px 9px;
+    border-radius:10px; font-size:9.5px; font-weight:800; color: var(--navy-deep);
+  }
+  .card-top { display:flex; justify-content:space-between; align-items:center; }
+  .card-ref { font-size:14px; font-weight:700; color: var(--navy); }
+  .status-pill { font-size:10px; font-weight:700; padding:4px 10px; border-radius:20px; letter-spacing:.3px; text-transform:uppercase; color:#fff; }
+  .status-pill.paid { background: var(--gold); color: var(--navy-deep); }
+  .status-pill.confirmed { background: var(--success); }
+  .status-pill.rejected, .status-pill.cancelled { background: var(--danger); }
+  .card-route { color:#666; font-size:12.5px; margin-top:4px; }
+  .card-bottom { display:flex; justify-content:space-between; margin-top:11px; }
+  .card-amount { font-weight:700; color:var(--navy); font-size:13.5px; }
+  .card-date { color:#A3A3A3; font-size:11.5px; }
+  .card-finance { display:flex; justify-content:space-between; gap:10px; margin-top:8px; padding-top:8px; border-top:1px dashed #e7e7e7; font-size:11px; }
+  .card-finance .commission { color:#A63D2F; }
+  .card-finance .net { color:var(--success); font-weight:700; }
+  .finance-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:14px; }
+  .finance-card { background:#fff; border-radius:12px; padding:14px; box-shadow:0 2px 8px rgba(10,31,61,0.06); }
+  .finance-label { color:#777; font-size:11px; }
+  .finance-value { color:var(--navy); font-size:18px; font-weight:800; margin-top:5px; }
+  .finance-note { margin:0 14px 14px; padding:12px 14px; background:#FFF8E7; color:#7A5A16; border-radius:10px; font-size:11.5px; line-height:1.45; }
+  .finance-section { margin:0 14px 14px; background:#fff; border-radius:12px; padding:14px; }
+  .finance-section h4 { margin:0 0 10px; color:var(--navy); font-size:13px; }
+
+  /* ---------- Detail ---------- */
+  #screen-detail .detail-header { background: var(--navy); padding:14px 18px 16px; flex-shrink:0; }
+  #screen-detail .detail-body { background: var(--navy); padding: 4px 14px 14px; }
+  .dh-sub { color:#9AA6BD; font-size:12.5px; margin-top:6px; }
+  .dh-amount { display:flex; align-items:baseline; gap:8px; margin-top:12px; }
+  .dh-amount { flex-wrap: wrap; }
+  .dh-amount b { color:#fff; font-size:24px; font-weight:800; letter-spacing:-.3px; white-space:nowrap; }
+  .dh-amount span { color:var(--gold-soft); font-size:12px; }
+  .call-btn { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; padding:11px; border-radius:10px;
+    background:#EAF5EE; color:var(--success); font-weight:700; font-size:13.5px; text-decoration:none; }
+  #detail-actions .actions-row { padding:12px 14px max(14px, env(safe-area-inset-bottom)); background: var(--navy); border-top:1px solid #1E3A5F; }
+  #detail-actions .btn-action { padding:15px 0; font-size:15px; border-radius:12px; }
+  .back-link { color: var(--gold-soft); font-size:13px; margin-bottom:10px; cursor:pointer; display:inline-block; }
+  .detail-title-row { display:flex; justify-content:space-between; align-items:center; }
+  .detail-title-row .ref { color:#fff; font-size:17px; font-weight:700; }
+  .detail-body { flex:1; overflow-y:auto; padding:16px; }
+  .detail-card { background:#fff; border-radius:12px; padding:16px; margin-bottom:14px; }
+  .detail-card h4 { font-size:13px; font-weight:700; color: var(--navy); margin:0 0 10px; }
+  .detail-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #eee; font-size:13px; }
+  .detail-row:last-child { border-bottom:none; }
+  .detail-row .label { color:#777; }
+  .detail-row .value { color: var(--navy); font-weight:600; text-align:right; }
+  .passenger-row { padding:8px 0; border-bottom:1px solid #eee; }
+  .passenger-row:last-child { border-bottom:none; }
+  .passenger-name { font-size:13.5px; font-weight:600; color: var(--navy); }
+  .passenger-phone { font-size:11.5px; color:#888; }
+  .actions-row { display:flex; gap:10px; padding:16px; flex-shrink:0; }
+  .btn-action { flex:1; text-align:center; padding:13px 0; border-radius:10px; font-weight:700; font-size:13.5px; cursor:pointer; }
+  .btn-reject { background:#fff; border:1.5px solid var(--danger); color: var(--danger); }
+  .btn-confirm { background: var(--success); color:#fff; border:none; }
+  .brand-logo { border-radius:50%; background:#fff; object-fit:contain; flex-shrink:0; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .refund-banner { background:#F6D9D5; color:#A63D2F; font-weight:800; font-size:13px; padding:12px 14px; border-radius:12px; margin-bottom:10px; text-align:center; }
+  .refund-note { background:#FFF3E0; color:#8A5A1E; font-size:12px; padding:12px 16px; margin:0 16px 16px; border-radius:10px; text-align:center; }
+
+  /* ---------- Tab bar ---------- */
+  .tabbar { display:flex; background: var(--navy); padding: 8px 0 max(10px, env(safe-area-inset-bottom)); flex-shrink:0; }
+  .tab-item { flex:1; text-align:center; cursor:pointer; padding:4px 0; }
+  .tab-item .tab-icon { font-size:17px; color:#7C88A3; }
+  .tab-item .tab-label { font-size:10px; margin-top:2px; color:#7C88A3; font-weight:500; }
+  .tab-item.active .tab-icon, .tab-item.active .tab-label { color: var(--gold); font-weight:700; }
+
+  /* ---------- Settings ---------- */
+  .settings-header { padding: 20px 20px 8px; flex-shrink:0; }
+  .settings-header h3 { font-family: Georgia, serif; font-size:20px; color:var(--navy); margin:0; }
+  .settings-body { flex:1; overflow-y:auto; padding: 8px 20px 20px; }
+  .settings-section { background:#fff; border-radius:12px; padding:16px; margin-bottom:12px; }
+  .settings-row { display:flex; justify-content:space-between; align-items:center; }
+  .settings-row-label { font-size:15px; font-weight:600; color: var(--navy); }
+  .settings-row-sub { font-size:12px; color:#888; margin-top:2px; }
+  .toggle { width:46px; height:26px; border-radius:13px; background:#ccc; position:relative; cursor:pointer; transition:background .2s; flex-shrink:0; }
+  .toggle.on { background: var(--gold); }
+  .toggle .knob { width:22px; height:22px; border-radius:11px; background:#fff; position:absolute; top:2px; left:2px; transition:left .2s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .toggle.on .knob { left:22px; }
+  .settings-company { display:flex; align-items:center; gap:12px; padding: 4px 0 16px; }
+  .settings-company .avatar {
+    width:48px; height:48px; border-radius:24px; background: linear-gradient(135deg, var(--gold), var(--clay));
+    display:flex; align-items:center; justify-content:center; font-size:20px;
+  }
+  .settings-company .name { font-weight:700; color:var(--navy); font-size:14.5px; }
+
+  /* ---------- Offers ---------- */
+  .offer-card { background:#fff; border-radius:14px; padding:14px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .offer-card-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .offer-title { font-weight:700; color:var(--navy); font-size:14.5px; }
+  .offer-sub { color:#6B7690; font-size:12px; margin-top:3px; }
+  .offer-price { color:var(--navy); font-weight:700; font-size:13.5px; margin-top:6px; }
+  .offer-pill { font-size:10.5px; font-weight:800; padding:4px 9px; border-radius:20px; white-space:nowrap; }
+  .offer-pill.en_attente { background:#FCE9C6; color:#9A6B12; }
+  .offer-pill.validee { background:#D8EFDB; color:#1E6B2C; }
+  .offer-pill.rejetee { background:#F6D6D6; color:#A32C2C; }
+  .offer-reason { font-size:11.5px; color:var(--danger); margin-top:6px; }
+  .field-group { margin-bottom:14px; }
+  .ph-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .ph-cell { position:relative; aspect-ratio:1; border-radius:12px; overflow:hidden; background:#ffffff14; }
+  .ph-cell img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph-cell .ph-x { position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:15px; line-height:24px; padding:0; cursor:pointer; }
+  .ph-cell .ph-main { position:absolute; left:4px; bottom:4px; font-size:10px; font-weight:700; background:#E8A33D; color:#1B2A4A; border-radius:6px; padding:2px 6px; }
+  .ph-cell.ph-loading { display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; }
+  .ph-add { aspect-ratio:1; border-radius:12px; border:2px dashed #ffffff55; background:transparent; color:#fff; font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+  .ph-add span { font-size:24px; line-height:1; }
+  .ph-hint { font-size:11.5px; color:#ffffff99; margin-top:6px; }
+  .field-label { font-size:12.5px; font-weight:700; color:#fff; margin-bottom:6px; }
+  .field-input, .field-textarea {
+    width:100%; border:1.5px solid #E2E6ED; border-radius:10px; padding:11px 12px;
+    font-size:14px; color:var(--navy); background:#fff; font-family:inherit;
+  }
+  .field-textarea { min-height:70px; resize:vertical; }
+  .field-required { color:var(--danger); }
+  .settings-company .role { font-size:11.5px; color:#888; margin-top:2px; }
+  .logout-btn {
+    margin-top:8px; border:1.5px solid var(--danger); border-radius:10px; padding:14px 0;
+    text-align:center; color: var(--danger); font-weight:700; cursor:pointer; background:#fff;
+  }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position:absolute; left:50%; bottom:90px; transform:translateX(-50%) translateY(20px);
+    background: var(--navy-deep); color:#fff; padding:12px 20px; border-radius:10px;
+    font-size:13px; opacity:0; pointer-events:none; transition: all .3s; z-index:50;
+    box-shadow: 0 6px 20px rgba(0,0,0,.3); white-space:nowrap;
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  ::-webkit-scrollbar { display:none; }
+
+  /* ---------- Ordinateur / tablette ---------- */
+  @media (min-width: 760px) {
+    html, body { background: radial-gradient(circle at 50% 20%, #132B4D 0%, #071528 70%); }
+    #app {
+      max-width: 520px; height: calc(100dvh - 48px); margin: 24px auto;
+      border-radius: 22px; border: 1px solid #1E3A5F;
+      box-shadow: 0 30px 80px rgba(0,0,0,.45);
+    }
+    .statusbar { display: none; }
+  }
+  /* Pas de fausse barre d'état : le téléphone affiche déjà la sienne */
+  .statusbar { display: none !important; }
+  .screen { padding-top: env(safe-area-inset-top); }
+  /* L'installation se fait depuis la première page de l'application Taama */
+  #install-box { display: none !important; }
+
+  /* ---------- Tableau de bord ---------- */
+  .stats-wrap { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .chip-row { display: flex; gap: 8px; }
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { background: #fff; border-radius: 12px; padding: 13px 14px; box-shadow: 0 2px 8px rgba(10,31,61,0.06); }
+  .kpi .k-label { color: #6B7690; font-size: 11.5px; }
+  .kpi .k-value { color: var(--navy); font-size: 19px; font-weight: 800; margin-top: 4px; }
+  .kpi .k-sub { color: #6B7690; font-size: 11.5px; margin-top: 2px; }
+  .panel { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 2px 8px rgba(10,31,61,0.06); }
+  .panel h4 { margin: 0 0 12px; color: var(--navy); font-size: 13.5px; }
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; height: 100%; }
+  .bar-col .bv { font-size: 10.5px; color: #6B7690; }
+  .bar-col .bb { width: 100%; border-radius: 6px 6px 2px 2px; background: var(--navy); min-height: 4px; }
+  .bar-col .bb.top { background: #C08A3E; }
+  .bar-col .bl { font-size: 10.5px; color: #6B7690; }
+  .top-row { margin-bottom: 10px; }
+  .top-row .tr-head { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--navy); margin-bottom: 5px; gap: 8px; }
+  .top-row .tr-track { height: 8px; border-radius: 4px; background: #ECEEF2; overflow: hidden; }
+  .top-row .tr-fill { height: 8px; border-radius: 4px; background: var(--navy); }
+  .review-item { padding: 10px 0; border-top: 1px solid #EEF0F3; font-size: 12.5px; color: #3A4458; }
+  .review-item .ri-top { display: flex; justify-content: space-between; color: var(--navy); font-weight: 700; }
+  .review-item .ri-tags { color: #8A6A2A; font-size: 11.5px; margin-top: 3px; }
+
+  /* ---------- Embarquement (scan) ---------- */
+  .scan-btn { background: var(--navy); color: #fff; text-align: center; font-weight: 800; font-size: 13.5px; padding: 12px; border-radius: 12px; cursor: pointer; margin-bottom: 12px; }
+  #screen-scan { background: var(--navy-deep); }
+  .scan-head { padding: 16px 18px 10px; }
+  .scan-head h3 { font-family: Georgia, serif; color: #fff; font-size: 20px; margin: 6px 0 2px; }
+  .scan-count { color: var(--gold-soft); font-size: 12.5px; }
+  .scan-view { position: relative; margin: 8px 18px 0; height: 300px; border-radius: 20px; overflow: hidden; background: #0F1F38; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .scan-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .scan-frame { position: relative; width: 200px; height: 200px; border: 3px solid var(--gold); border-radius: 18px; box-shadow: 0 0 0 999px rgba(7,21,40,.45); }
+  .scan-msg { position: absolute; bottom: 12px; left: 12px; right: 12px; text-align: center; color: #C9D3E6; font-size: 12px; }
+  .scan-body { flex: 1; overflow-y: auto; padding: 14px 18px 18px; }
+  .scan-manual { display: flex; gap: 8px; }
+  .scan-help { color: #C9D3E6; font-size: 14px; line-height: 1.45; margin: 4px 0 14px; }
+  .scan-help b { color: #fff; }
+  .scan-manual input { flex: 1; min-width: 0; border: none; border-radius: 10px; padding: 12px; font-size: 15px; text-transform: uppercase; font-family: inherit; }
+  .scan-manual button { border: none; border-radius: 10px; padding: 0 16px; font-weight: 800; background: var(--gold); color: var(--navy-deep); font-size: 14px; cursor: pointer; }
+  .scan-result { margin-top: 14px; background: #fff; border-radius: 16px; padding: 16px; }
+  .scan-result .sr-title { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; }
+  .scan-result .sr-dot { width: 34px; height: 34px; border-radius: 17px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 17px; flex-shrink: 0; }
+  .scan-result .sr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #EEF0F3; font-size: 13px; color: var(--navy); }
+  .scan-result .sr-grid span { display: block; color: #6B7690; font-size: 11px; }
+  .scan-result .sr-btn { margin-top: 14px; width: 100%; border: none; border-radius: 12px; padding: 14px 0; font-weight: 800; font-size: 15px; cursor: pointer; }
+  .card-depart { margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--navy); }
+  .card-depart.past { color: #B33A3A; }
+  .resched-tag { display: inline-block; margin: 6px 6px 0 0; font-size: 10.5px; font-weight: 800; color: #8A4B00; background: #FCE9CC; padding: 3px 8px; border-radius: 10px; }
+  .resched-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .resched-form input { border: 1px solid #ddd; border-radius: 10px; padding: 11px; font-size: 15px; font-family: inherit; min-width: 0; }
+  .resched-form .btn-action { grid-column: 1 / -1; }
+  .boarded-tag { display: inline-block; margin-top: 6px; font-size: 10.5px; font-weight: 800; color: #1E6B2C; background: #D8EFDB; padding: 3px 8px; border-radius: 10px; }
+
+  /* =============== VERSION ORDINATEUR (écran large) =============== */
+  @media (min-width: 1024px) {
+    html, body { background: var(--navy-deep); }
+    #app { max-width: none; height: 100vh; height: 100dvh; margin: 0; border-radius: 0; border: none; box-shadow: none; }
+    .screen { padding-top: 0; }
+
+    /* Choix du secteur et connexion : centrés */
+    #screen-select { align-items: center; overflow-y: auto; }
+    #screen-select .header, #screen-select .bogolan, #screen-select .grid { width: 100%; max-width: 980px; }
+    #screen-select .header { padding: 48px 24px 8px; }
+    #screen-select h1 { font-size: 34px; }
+    #screen-select p { font-size: 15px; }
+    #screen-select .bogolan { justify-content: flex-start; padding-left: 24px; }
+    #screen-select .grid { grid-template-columns: repeat(4, 1fr); gap: 18px; padding: 24px; flex: none; overflow: visible; }
+    .tile { padding: 30px 14px; }
+    .tile:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .tile .icon-circle { width: 60px; height: 60px; border-radius: 30px; font-size: 26px; }
+    .tile .tile-label { font-size: 14px; }
+    #screen-login { align-items: center; justify-content: center; }
+    #screen-login .login-wrap { flex: none; width: 460px; padding: 40px 44px; background: var(--navy-light); border: 1px solid #1E3A5F; border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+    .code-boxes input { width: 40px; height: 50px; font-size: 20px; }
+
+    /* Espace principal : menu à gauche, contenu à droite */
+    #screen-main.active { display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+    #screen-main > * { grid-column: 2; }
+    #tabbar { grid-column: 1; grid-row: 1 / span 3; flex-direction: column; gap: 4px; padding: 24px 14px; border-right: 1px solid #1E3A5F; background: var(--navy-deep); }
+    #tabbar::before { content: "Taama Sira Pro"; display: block; font-family: Georgia, serif; font-size: 24px; font-weight: 700; color: #fff; padding: 4px 14px 22px; }
+    .tab-item { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; text-align: left; transition: background .15s; }
+    .tab-item:hover { background: #FFFFFF0d; }
+    .tab-item.active { background: #FFFFFF14; }
+    .tab-item .tab-icon { width: 22px; text-align: center; font-size: 17px; }
+    .tab-item .tab-label { font-size: 14px; margin-top: 0; }
+    .top-header { grid-row: 1; padding: 22px 40px; }
+    .top-header h3 { font-size: 26px; }
+    .top-header .sector-tag { font-size: 13px; }
+    #notif-banner { grid-row: 2; margin: 18px 40px 0 !important; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    #notif-banner[hidden] { display: none !important; }
+    #notif-banner #notif-enable { width: auto !important; margin-top: 0 !important; margin-left: auto; padding: 10px 22px !important; }
+    #tab-bookings, #tab-offers, #tab-history, #tab-finance, #tab-settings, #tab-stats { grid-row: 3; min-height: 0; }
+    .stats-wrap { padding: 24px 40px; max-width: 1100px; }
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .stats-cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+    .bars { height: 200px; }
+    #screen-scan { align-items: center; overflow-y: auto; }
+    #screen-scan > * { width: 100%; max-width: 620px; }
+    .scan-view { height: 380px; margin: 8px auto 0; width: calc(100% - 36px); }
+
+    /* Listes en grille */
+    #tab-bookings:not([style*="none"]), #tab-history-list, #tab-offers-list {
+      display: grid !important; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-content: start; padding: 24px 40px !important;
+    }
+    #tab-bookings .empty-state, #tab-history-list .empty-state, #tab-offers-list .empty-state { grid-column: 1 / -1; }
+    .booking-card, .offer-card { margin-bottom: 0; transition: box-shadow .15s, transform .15s; }
+    .booking-card:hover { box-shadow: 0 8px 24px rgba(10,31,61,.14); transform: translateY(-1px); }
+    .filter-row { padding: 18px 40px 0; }
+    #tab-offers > div:first-child { padding: 24px 40px 0 !important; }
+    #offer-new-btn { display: inline-block; padding: 12px 28px !important; }
+
+    /* Revenus et paramètres */
+    .settings-header { padding: 26px 40px 8px; }
+    .settings-header h3 { display: none; }
+    #tab-finance .settings-header { display: none; }
+    #tab-finance { padding-top: 6px; }
+    .finance-grid { grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 18px 40px; }
+    .finance-value { font-size: 22px; }
+    .finance-note, .finance-section { margin: 0 40px 16px; max-width: 900px; }
+    .settings-body { padding: 8px 40px 40px; max-width: 720px; }
+
+    /* Détail d'une réservation et formulaire d'offre : centrés */
+    #screen-detail, #screen-offer-form { background: var(--navy); align-items: center; overflow-y: auto; }
+    #screen-detail > *, #screen-offer-form > * { width: 100%; max-width: 820px; }
+    #screen-detail .detail-header, #screen-offer-form .detail-header { padding: 36px 24px 18px; }
+    .detail-title-row .ref { font-size: 24px; }
+    .dh-amount b { font-size: 32px; }
+    #screen-detail .detail-body, #screen-offer-form .detail-body { flex: none; overflow: visible; padding: 8px 24px 16px; }
+    #screen-detail .detail-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+    #screen-detail .detail-body > * { margin-bottom: 0; }
+    #detail-actions .actions-row { border-top: none; padding: 8px 24px 40px; }
+    .call-btn:hover { filter: brightness(.97); }
+    #toast { bottom: 40px; }
+  }
+</style>
+</head>
+<body>
+<!-- Animation d'ouverture : logo Taama Sira (≈2 s, touchez pour passer) -->
+<style>
+  #ts-splash { position: fixed; inset: 0; z-index: 99999; background: #0A1F3D; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; transition: opacity .45s ease, transform .45s ease; }
+  #ts-splash.ts-out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+  #ts-splash .ts-stage { position: relative; width: 132px; height: 132px; }
+  #ts-splash .ts-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #D4AF37; opacity: 0; animation: ts-ring 1.3s .35s ease-out forwards; }
+  #ts-splash .ts-ring.ts-r2 { animation-delay: .6s; border-color: #A8202C; }
+  #ts-splash .ts-logo { position: absolute; inset: 0; width: 132px; height: 132px; border-radius: 50%; background: #fff; box-shadow: 0 14px 40px rgba(0,0,0,.45); opacity: 0; transform: scale(.2) rotate(-25deg); animation: ts-pop .75s cubic-bezier(.2,1.4,.4,1) .1s forwards; }
+  #ts-splash .ts-name { margin-top: 26px; font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 34px; color: #fff; letter-spacing: .5px; display: flex; }
+  #ts-splash .ts-name span { display: inline-block; opacity: 0; transform: translateY(18px); animation: ts-up .45s ease-out forwards; white-space: pre; }
+  #ts-splash .ts-name .ts-dot { color: #D4AF37; }
+  #ts-splash .ts-tag { margin-top: 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; color: #C9D1E0; letter-spacing: .3px; opacity: 0; animation: ts-fade .5s 1.15s ease forwards; }
+  #ts-splash .ts-bar { position: absolute; bottom: 0; left: 0; height: 4px; width: 0; background: linear-gradient(90deg, #A8202C, #D4AF37); animation: ts-bar 1.9s .1s ease-in-out forwards; }
+  @keyframes ts-pop { 0% { opacity: 0; transform: scale(.2) rotate(-25deg); } 70% { opacity: 1; transform: scale(1.08) rotate(4deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+  @keyframes ts-ring { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
+  @keyframes ts-up { to { opacity: 1; transform: translateY(0); } }
+  @keyframes ts-fade { to { opacity: 1; } }
+  @keyframes ts-bar { to { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { #ts-splash *, #ts-splash { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .2s !important; } }
+</style>
+<div id="ts-splash" role="img" aria-label="Taama Sira">
+  <div class="ts-stage">
+    <div class="ts-ring"></div><div class="ts-ring ts-r2"></div>
+    <img class="ts-logo" src="icon-512.png" alt="">
+  </div>
+  <div class="ts-name" id="ts-splash-name"></div>
+  <div class="ts-tag">Espace Partenaire</div>
+  <div class="ts-bar"></div>
+</div>
+<script>
+(function () {
+  var s = document.getElementById("ts-splash"); if (!s) return;
+  var name = document.getElementById("ts-splash-name"), txt = "Taama Sira";
+  for (var i = 0; i < txt.length; i++) { var c = document.createElement("span"); c.textContent = txt[i]; c.style.animationDelay = (0.55 + i * 0.05) + "s"; name.appendChild(c); }
+  var d = document.createElement("span"); d.textContent = "."; d.className = "ts-dot"; d.style.animationDelay = (0.55 + txt.length * 0.05) + "s"; name.appendChild(d);
+  var done = false;
+  function hide() { if (done) return; done = true; s.classList.add("ts-out"); setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 500); }
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(hide, reduce ? 600 : 2200);
+  s.addEventListener("click", hide);
+})();
+</script>
+
+<div id="app">
+
+  <!-- SECTOR SELECT -->
+  <div class="screen active" id="screen-select">
+    <div class="statusbar"><span id="clock">09:41</span><span>●●●● Taama Sira</span></div>
+    <div class="header">
+      <a href="/app/" id="back-to-choice" aria-label="Retour au choix du profil" style="display:inline-block;color:#fff;font-size:26px;line-height:1;text-decoration:none;margin-bottom:10px">←</a>
+      <div style="display:flex;align-items:center;gap:12px">
+        <img class="brand-logo" src="icon-192.png" alt="Logo Taama Sira" style="width:52px;height:52px">
+        <div>
+          <h1 style="margin:0">Espace Partenaire</h1>
+          <p style="margin:4px 0 0">Sélectionnez votre secteur d'activité</p>
+        </div>
+      </div>
+    </div>
+    <div class="bogolan">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="grid" id="sector-grid"></div>
+    <div id="install-box" class="install-box" hidden>
+      <div class="install-title">📲 Installer Taama Sira Partenaire</div>
+      <div class="install-text" id="install-text"></div>
+      <button class="install-btn" id="install-btn" hidden>Installer l'application</button>
+      <div class="install-link">Lien à partager : <b id="install-url"></b></div>
+    </div>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="screen" id="screen-login">
+    <div class="statusbar"><span id="clock2">09:41</span><span>●●●● Taama Sira</span></div>
+    <div class="login-wrap">
+      <div class="back-link" id="login-back" style="margin-bottom:12px;">← Retour</div>
+      <div class="login-header">
+        <img class="brand-logo" src="icon-192.png" alt="Logo Taama Sira" style="width:72px;height:72px;margin:0 auto 12px;display:block">
+        <div class="badge" id="login-icon"></div>
+        <h2>Taama Sira Partenaire</h2>
+        <div class="sector" id="login-sector"></div>
+      </div>
+      <div class="code-label">Entrez votre code partenaire</div>
+      <div class="code-boxes" id="code-boxes"></div>
+      <div class="code-hint">Code à 8 caractères fourni par Taama Sira</div>
+      <div class="login-error" id="login-error"></div>
+      <button class="btn-primary" id="login-btn">Se connecter</button>
+      <div class="login-help">Code perdu ou non reçu ? Contactez l'équipe Taama Sira pour l'activation de votre espace partenaire.</div>
+      <div class="demo-codes" id="demo-codes"></div>
+    </div>
+  </div>
+
+  <!-- MAIN (tabs) -->
+  <div class="screen" id="screen-main">
+    <div class="top-header">
+      <div class="row">
+        <div style="display:flex;align-items:center;gap:10px">
+          <img class="brand-logo" src="icon-192.png" alt="Taama Sira" style="width:38px;height:38px">
+          <div>
+            <h3 id="main-title">Réservations</h3>
+            <div class="sector-tag" id="main-sector"></div>
+          </div>
+        </div>
+        <div class="live-dot-wrap" id="live-wrap">
+          <div class="live-dot"></div><span class="live-text">En direct</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chauffeur taxi : en ligne / hors ligne (partage de position) -->
+    <div id="driver-bar" hidden style="margin:12px 14px 0;padding:12px 14px;border-radius:14px;background:#0A1F3D;color:#fff;display:flex;align-items:center;gap:12px;flex-shrink:0">
+      <div id="driver-dot" style="width:12px;height:12px;border-radius:50%;background:#8A93A6;flex-shrink:0"></div>
+      <div style="flex:1;min-width:0">
+        <div id="driver-title" style="font-weight:800;font-size:14px">Hors ligne</div>
+        <div id="driver-sub" style="font-size:11px;color:#C9D1E0">Passez en ligne pour recevoir des courses : les clients verront votre position sur la carte.</div>
+      </div>
+      <button id="driver-toggle" style="border:none;border-radius:999px;padding:10px 16px;font-weight:800;font-size:13px;background:#C08A3E;color:#0A1F3D;cursor:pointer;flex-shrink:0">Passer en ligne</button>
+    </div>
+
+    <!-- Tab: bookings -->
+    <div id="notif-banner" hidden style="margin:12px 14px 0;padding:12px 14px;border-radius:12px;background:#FFF8E7;border:1px solid #E8CD7A;flex-shrink:0">
+      <div style="font-weight:800;color:#0A1F3D;font-size:13px">🔔 Recevoir une alerte à chaque nouvelle réservation</div>
+      <div id="notif-banner-text" style="color:#7A5A16;font-size:11.5px;margin-top:3px;line-height:1.4">Même quand l'application est fermée.</div>
+      <button id="notif-enable" style="margin-top:9px;width:100%;background:#0A1F3D;color:#fff;border:none;border-radius:9px;padding:10px 0;font-weight:700;font-size:13px;cursor:pointer">Activer les notifications</button>
+    </div>
+    <div class="tab-content" id="tab-bookings" style="display:flex; flex-direction:column; padding:14px;"></div>
+
+    <!-- Tab: stats -->
+    <div id="tab-stats" style="display:none; flex-direction:column; flex:1; overflow-y:auto;"></div>
+
+    <!-- Tab: offers -->
+    <div id="tab-offers" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+      <div style="padding:14px 14px 0;flex-shrink:0;">
+        <div id="offer-new-btn" style="background:var(--gold);color:var(--navy-deep);text-align:center;font-weight:800;font-size:13.5px;padding:12px;border-radius:12px;cursor:pointer;">＋ Nouvelle offre</div>
+      </div>
+      <div class="tab-content" id="tab-offers-list" style="padding:14px;"></div>
+    </div>
+
+    <!-- Tab: history -->
+    <div id="tab-history" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+      <div class="filter-row" id="history-filters"></div>
+      <div class="tab-content" id="tab-history-list"></div>
+    </div>
+
+    <!-- Tab: finance -->
+    <div id="tab-finance" style="display:none; flex-direction:column; flex:1; overflow-y:auto;">
+      <div class="settings-header"><h3>Revenus</h3></div>
+      <div id="finance-content"></div>
+    </div>
+
+    <!-- Tab: settings -->
+    <div id="tab-settings" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+      <div class="settings-header"><h3>Paramètres</h3></div>
+      <div class="settings-body">
+        <div class="settings-section">
+          <div class="settings-company">
+            <div class="avatar" id="settings-avatar"></div>
+            <div>
+              <div class="name" id="settings-company-name"></div>
+              <div class="role" id="settings-role"></div>
+            </div>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-row">
+            <div>
+              <div class="settings-row-label">Notifications push</div>
+              <div class="settings-row-sub">Recevoir une alerte même app fermée</div>
+            </div>
+            <div class="toggle on" id="push-toggle"><div class="knob"></div></div>
+          </div>
+        </div>
+        <div class="settings-section" style="cursor:pointer;" id="change-code-row">
+          <div class="settings-row-label">Régénérer mon code</div>
+        </div>
+        <div class="logout-btn" id="logout-btn">Se déconnecter</div>
+      </div>
+    </div>
+
+    <div class="tabbar" id="tabbar">
+      <div class="tab-item active" data-tab="bookings"><div class="tab-icon">☰</div><div class="tab-label">Réservations</div></div>
+      <div class="tab-item" data-tab="stats"><div class="tab-icon">▦</div><div class="tab-label">Tableau</div></div>
+      <div class="tab-item" data-tab="offers"><div class="tab-icon">🏷</div><div class="tab-label">Offres</div></div>
+      <div class="tab-item" data-tab="history"><div class="tab-icon">◷</div><div class="tab-label">Historique</div></div>
+      <div class="tab-item" data-tab="finance"><div class="tab-icon">₣</div><div class="tab-label">Revenus</div></div>
+      <div class="tab-item" data-tab="settings"><div class="tab-icon">⚙</div><div class="tab-label">Paramètres</div></div>
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div class="screen" id="screen-detail">
+    <div class="detail-header">
+      <div class="back-link" id="detail-back">← Retour</div>
+      <div class="detail-title-row">
+        <span class="ref" id="detail-ref"></span>
+        <span class="status-pill" id="detail-status"></span>
+      </div>
+      <div class="dh-sub" id="detail-sub"></div>
+      <div class="dh-amount"><b id="detail-amount"></b><span id="detail-net"></span></div>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+    <div id="detail-actions"></div>
+  </div>
+
+  <!-- SCAN (embarquement) -->
+  <div class="screen" id="screen-scan">
+    <div class="scan-head">
+      <div class="back-link" id="scan-back">← Retour</div>
+      <h3>Contrôle des billets</h3>
+      <div class="scan-count" id="scan-count"></div>
+    </div>
+    <div class="scan-body">
+      <p class="scan-help">Demandez au client son <b>numéro de confirmation</b> (sur son reçu Taama Sira), puis tapez-le ici.</p>
+      <div class="scan-manual">
+        <input id="scan-input" placeholder="Numéro de confirmation (ex. TM-8F3A21C9D0)" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="scan-check">Vérifier</button>
+      </div>
+      <div id="scan-result"></div>
+    </div>
+  </div>
+
+  <!-- OFFER FORM -->
+  <div class="screen" id="screen-offer-form">
+    <div class="detail-header">
+      <div class="back-link" id="offer-form-back">← Retour</div>
+      <div class="detail-title-row"><span class="ref" id="offer-form-title">Nouvelle offre</span></div>
+    </div>
+    <div class="detail-body" id="offer-form-body" style="overflow-y:auto;"></div>
+    <div style="padding:14px;flex-shrink:0;">
+      <div id="offer-form-error" style="color:var(--danger);font-size:12.5px;margin-bottom:8px;"></div>
+      <div id="offer-form-submit" style="background:var(--gold);color:var(--navy-deep);text-align:center;font-weight:800;font-size:14px;padding:14px;border-radius:12px;cursor:pointer;">Envoyer à Taama Sira pour validation</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ---------------- API CONFIG ---------------- */
+// Le serveur est celui qui a servi la page (adresse Railway ou nom de domaine Taama) ;
+// adresse Railway par défaut si la page est ouverte autrement (fichier local, aperçu).
+const API_BASE = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? location.origin
+  : "https://taama-backend-production.up.railway.app";
+
+/* ---------------- DATA ---------------- */
+const CATEGORIES = [
+  { type: "bus", label: "Compagnie de transport", icon: "🚌", empty: "Aucun trajet réservé pour le moment" },
+  { type: "hotel", label: "Hôtel", icon: "🛏️", empty: "Aucune réservation de chambre" },
+  { type: "airline", label: "Compagnie aérienne", icon: "✈️", empty: "Aucun vol réservé pour le moment" },
+  { type: "car_rental", label: "Location de véhicules", icon: "🚗", empty: "Aucune location en cours" },
+  { type: "insurance", label: "Assurance", icon: "🛡️", empty: "Aucune souscription en attente" },
+  { type: "real_estate", label: "Agence immobilière", icon: "🏠", empty: "Aucune demande de visite ou location" },
+  { type: "taxi", label: "Chauffeur taxi", icon: "🚕", empty: "Aucune course pour le moment" },
+];
+
+// Échappement HTML : toute donnée venant du serveur (noms, téléphones, motifs…)
+// passe par esc() avant insertion dans la page, pour empêcher l'injection de code.
+function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+
+// Commission Taama : configurable par secteur. Le calcul est affiché ici à titre
+// de répartition commerciale ; la source de vérité pour l'encaissement doit rester le backend.
+const COMMISSION_RATES = {
+  bus: 0.05,
+  hotel: 0.05,
+  airline: 0.05,
+  car_rental: 0.05,
+  insurance: 0.05,
+  real_estate: 0.05,
+  taxi: 0.05,
+};
+function commissionRateForPartner() {
+  return COMMISSION_RATES[state.category?.type] ?? 0.05;
+}
+
+// Traduit le type de partenaire vers le type d'offre utilisé par le backend (table listings)
+const PARTNER_TYPE_TO_LISTING_TYPE = {
+  bus: "ticket",
+  hotel: "hotel",
+  airline: "flight",
+  car_rental: "vehicle",
+  insurance: "insurance",
+  real_estate: "real_estate",
+  taxi: "taxi",
+};
+
+// Champs du formulaire de création d'offre, selon le secteur du partenaire.
+// key "meta.xxx" -> stocké dans metadata (JSON) ; sinon -> colonne directe de listings.
+const OFFER_FIELDS = {
+  hotel: [
+    { key: "title", label: "Nom de l'hôtel", type: "text", required: true },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
+    { key: "meta.city", label: "Ville", type: "text", required: true },
+    { key: "meta.address", label: "Quartier / adresse", type: "text" },
+    { key: "meta.room_type", label: "Type de chambre", type: "text" },
+    { key: "price_fcfa", label: "Prix par nuit (FCFA)", type: "number", required: true },
+    { key: "meta.availability", label: "Disponibilité", type: "text" },
+    { key: "meta.conditions", label: "Conditions", type: "textarea" },
+  ],
+  bus: [
+    { key: "title", label: "Compagnie", type: "text", required: true },
+    { key: "meta.departure", label: "Départ", type: "text", required: true },
+    { key: "meta.destination", label: "Destination", type: "text", required: true },
+    { key: "meta.date", label: "Date", type: "date" },
+    { key: "meta.time", label: "Heure", type: "time" },
+    { key: "meta.seats", label: "Places disponibles", type: "number" },
+    { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
+  ],
+  airline: [
+    { key: "title", label: "Compagnie aérienne", type: "text", required: true },
+    { key: "meta.departure", label: "Départ", type: "text", required: true },
+    { key: "meta.destination", label: "Destination", type: "text", required: true },
+    { key: "meta.date", label: "Date", type: "date" },
+    { key: "meta.time", label: "Heure", type: "time" },
+    { key: "meta.seats", label: "Places disponibles", type: "number" },
+    { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
+  ],
+  car_rental: [
+    { key: "title", label: "Véhicule (marque, modèle)", type: "text", required: true },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
+    { key: "price_fcfa", label: "Prix / jour (FCFA)", type: "number", required: true },
+    { key: "meta.availability", label: "Disponibilité", type: "text" },
+    { key: "meta.deposit", label: "Caution (FCFA)", type: "number" },
+    { key: "meta.conditions", label: "Conditions", type: "textarea" },
+  ],
+  insurance: [
+    { key: "title", label: "Nom de l'offre", type: "text", required: true },
+    { key: "meta.coverage", label: "Couverture", type: "text" },
+    { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
+    { key: "meta.conditions", label: "Conditions", type: "textarea" },
+  ],
+  taxi: [
+    { key: "title", label: "Chauffeur / société", type: "text", required: true },
+    { key: "meta.vehicle_type", label: "Type de véhicule", type: "select", required: true,
+      options: [["moto", "Moto-taxi"], ["voiture", "Voiture"]] },
+    { key: "meta.distance", label: "Distance de la course", type: "select", required: true,
+      options: [["courte", "Courte (< 5 km)"], ["moyenne", "Moyenne (5–15 km)"], ["longue", "Longue (> 15 km)"]] },
+    { key: "meta.city", label: "Ville", type: "text", required: true },
+    { key: "meta.plate", label: "Immatriculation", type: "text" },
+    { key: "price_fcfa", label: "Prix de la course (FCFA)", type: "number", required: true },
+  ],
+  real_estate: [
+    { key: "title", label: "Titre de l'annonce", type: "text", required: true },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
+    { key: "meta.city", label: "Ville", type: "text", required: true },
+    { key: "meta.address", label: "Quartier / adresse", type: "text" },
+    { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
+    { key: "meta.availability", label: "Disponibilité", type: "text" },
+    { key: "meta.conditions", label: "Conditions", type: "textarea" },
+  ],
+};
+
+function money(v) { return Number(v || 0).toLocaleString('fr-FR') + ' XOF'; }
+function financeForBooking(b) {
+  const gross = Number(b.price_fcfa || 0);
+  // Commission enregistrée par le serveur au moment de la réservation (taux réglé dans l'admin)
+  const stored = Number(b.commission_fcfa);
+  const storedRate = Number(b.commission_rate);
+  const rate = stored > 0 && gross > 0 ? stored / gross : (storedRate > 0 ? storedRate / 100 : commissionRateForPartner());
+  const commission = stored > 0 ? stored : Math.round(gross * rate);
+  const net = Math.max(0, gross - commission);
+  const confirmed = b.status === 'Confirmé';
+  const excluded = b.status === 'Rejeté' || b.status === 'Annulé';
+  return { gross, rate, commission, net, confirmed, excluded };
+}
+
+
+// Réservations chargées depuis l'API réelle après connexion (voir fetchBookings)
+let BOOKINGS = [];
+
+// Statuts renvoyés par le backend -> libellé affiché
+const STATUS_LABELS = {
+  "En attente": "En attente",
+  "Confirmé": "Confirmée",
+  "Rejeté": "Refusée",
+  "Annulé": "Annulée",
+};
+// Classe CSS (paid/confirmed/rejected/cancelled) selon le statut backend
+function statusClass(status) {
+  const s = (status || "").toLowerCase();
+  if (s.includes("attente")) return "paid";
+  if (s.includes("confirm")) return "confirmed";
+  if (s.includes("rejet") || s.includes("refus")) return "rejected";
+  if (s.includes("annul")) return "cancelled";
+  return "paid";
+}
+// Départ prévu (date AAAA-MM-JJ + heure HH:MM) en texte : « ven. 7 déc. à 07:00 »
+function formatDepart(d) {
+  if (!d || (!d.date && !d.time)) return "";
+  let day = "";
+  if (d.date) { try { day = new Date(d.date + "T00:00:00Z").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); } catch (e) { day = d.date; } }
+  return [day, d.time].filter(Boolean).join(" à ");
+}
+const todayIsoUTC = () => new Date().toISOString().slice(0, 10);
+function formatDate(iso) {
+  try {
+    return new Date(iso).toLocaleString('fr-FR', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+  } catch { return iso; }
+}
+
+
+/* ---------------- STATE ---------------- */
+let state = { category: null, code: "", selectedBooking: null, activeTab: "bookings", historyFilter: null };
+
+/* ---------------- HELPERS ---------------- */
+function $(id) { return document.getElementById(id); }
+// ── Bouton « Retour » du téléphone ──────────────────────────────────────
+// Ouvrir un écran secondaire (détail, contrôle des billets, offre, connexion)
+// ajoute une étape dans l'historique ; le Retour du téléphone fait alors comme
+// le bouton ← de cet écran au lieu de quitter l'appli.
+var CHILD_SCREENS = { "screen-detail": "detail-back", "screen-scan": "scan-back", "screen-offer-form": "offer-form-back", "screen-login": "login-back" };
+var currentScreen = (document.querySelector(".screen.active") || {}).id || "screen-select";
+var backFromPhone = false, ignorePop = 0;
+function showScreen(id) {
+  var prev = currentScreen; currentScreen = id;
+  if (!backFromPhone && prev !== id) {
+    if (CHILD_SCREENS[id] && !CHILD_SCREENS[prev]) { try { history.pushState({ taama: 1 }, ""); } catch (e) {} }
+    else if (CHILD_SCREENS[prev] && !CHILD_SCREENS[id]) { ignorePop++; history.back(); }
+  }
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $(id).classList.add("active");
+  window.scrollTo(0, 0);
+  $(id).querySelectorAll(".detail-body, .settings-body").forEach(el => { el.scrollTop = 0; });
+}
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+function updateClock() {
+  const now = new Date();
+  const s = now.toLocaleTimeString('fr-FR', { hour:'2-digit', minute:'2-digit' });
+  $("clock").textContent = s;
+  $("clock2").textContent = s;
+}
+updateClock(); setInterval(updateClock, 30000);
+
+/* ---------------- SECTOR SELECT ---------------- */
+function renderSectorGrid() {
+  $("sector-grid").innerHTML = CATEGORIES.map(cat => `
+    <div class="tile" data-type="${cat.type}">
+      <div class="icon-circle">${cat.icon}</div>
+      <div class="tile-label">${cat.label}</div>
+    </div>
+  `).join("");
+  document.querySelectorAll(".tile").forEach(tile => {
+    tile.addEventListener("click", () => {
+      const cat = CATEGORIES.find(c => c.type === tile.dataset.type);
+      openLogin(cat);
+    });
+  });
+}
+
+/* ---------------- LOGIN ---------------- */
+function openLogin(cat) {
+  state.category = cat;
+  state.code = "";
+  $("login-icon").textContent = cat.icon;
+  $("login-sector").textContent = cat.label;
+  $("login-error").textContent = "";
+  renderCodeBoxes();
+  $("demo-codes").innerHTML = "";
+  showScreen("screen-login");
+  setTimeout(() => document.querySelector(".code-boxes input")?.focus(), 200);
+}
+
+function renderCodeBoxes() {
+  const boxes = $("code-boxes");
+  boxes.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const input = document.createElement("input");
+    input.maxLength = 1;
+    input.autocomplete = "off";
+    input.dataset.index = i;
+    input.addEventListener("input", (e) => {
+      let v = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      e.target.value = v;
+      if (v && i < 7) boxes.children[i+1].focus();
+      syncCode();
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && !e.target.value && i > 0) {
+        boxes.children[i-1].focus();
+      }
+    });
+    input.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const paste = (e.clipboardData.getData("text") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,8);
+      [...paste].forEach((ch, idx) => { if (boxes.children[idx]) boxes.children[idx].value = ch; });
+      syncCode();
+      boxes.children[Math.min(paste.length,7)]?.focus();
+    });
+    boxes.appendChild(input);
+  }
+}
+function syncCode() {
+  const boxes = $("code-boxes").children;
+  state.code = [...boxes].map(b => b.value).join("");
+}
+
+$("login-btn").addEventListener("click", async () => {
+  $("login-error").textContent = "";
+  if (state.code.length !== 8) {
+    $("login-error").textContent = "Le code doit contenir 8 caractères";
+    return;
+  }
+  $("login-btn").textContent = "Connexion...";
+  $("login-btn").disabled = true;
+  try {
+    const res = await fetch(`${API_BASE}/auth/partner-login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: state.code }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $("login-error").textContent = data.error || "Code invalide";
+      return;
+    }
+    state.token = data.token;
+    state.partner = data.partner;
+    // Le code décide du secteur : on ouvre directement le bon espace,
+    // même si un autre secteur a été choisi sur l'écran d'accueil.
+    const realCategory = findCategoryForType(data.partner.type);
+    state.category = realCategory;
+    localStorage.setItem("taama_partner_token", data.token);
+    localStorage.setItem("taama_partner_data", JSON.stringify(data.partner));
+    await openMain();
+  } catch (err) {
+    $("login-error").textContent = "Erreur de connexion au serveur. Réessayez.";
+  } finally {
+    $("login-btn").textContent = "Se connecter";
+    $("login-btn").disabled = false;
+  }
+});
+
+/* ---------------- MAIN / TABS ---------------- */
+async function openMain() {
+  const displayName = state.partner ? state.partner.name : state.category.label;
+  $("main-sector").textContent = displayName;
+  $("settings-avatar").textContent = state.category.icon;
+  $("settings-company-name").textContent = displayName;
+  $("settings-role").textContent = "Rôle : Gérant";
+  showScreen("screen-main");
+  switchTab("bookings");
+  setupDriverBar();
+  await fetchBookings();
+  if (pushSupported && Notification.permission === "granted") enablePush(false);
+  else setPushUI(false);
+}
+
+let knownBookingIds = null; // null = premier chargement (pas d'alerte)
+let knownRefundIds = new Set();
+async function fetchBookings() {
+  if (!BOOKINGS.length) $("tab-bookings").innerHTML = `<div class="empty-state">Chargement…</div>`;
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings`, {
+      headers: { "Authorization": `Bearer ${state.token}` },
+    });
+    if (res.status === 401) {
+      // session expirée -> retour au login
+      logoutPartner();
+      return;
+    }
+    const data = await res.json();
+    BOOKINGS = Array.isArray(data) ? data : [];
+    const ids = new Set(BOOKINGS.map(b => String(b.id)));
+    if (knownBookingIds) {
+      const fresh = BOOKINGS.filter(b => !knownBookingIds.has(String(b.id)));
+      if (fresh.length) alertNewBookings(fresh);
+      const newRefunds = pendingRefunds().filter(x => !knownRefundIds.has(String(x.id)));
+      if (newRefunds.length) toast(`↩︎ ${newRefunds.length > 1 ? newRefunds.length + " nouvelles demandes" : "Nouvelle demande"} de remboursement à approuver`);
+    }
+    knownBookingIds = ids;
+    knownRefundIds = new Set(pendingRefunds().map(x => String(x.id)));
+  } catch (err) {
+    BOOKINGS = [];
+    toast("Impossible de charger les réservations");
+  }
+  if (state.activeTab === "bookings") renderBookingsTab();
+  if (state.activeTab === "history") renderHistoryTab();
+  if (state.activeTab === "stats") renderStatsTab();
+}
+
+function logoutPartner() {
+  state.token = null;
+  try { stopDriver(true); } catch (e) {}
+  state.partner = null;
+  state.category = null;
+  state.selectedBooking = null;
+  state.activeTab = "bookings";
+  localStorage.removeItem("taama_partner_token");
+  localStorage.removeItem("taama_partner_data");
+  localStorage.removeItem("taama_role"); // au prochain lancement de l'app Taama Sira : choix Client / Partenaire
+  knownBookingIds = null;
+  BOOKINGS = [];
+  showScreen("screen-select");
+}
+
+document.querySelectorAll(".tab-item").forEach(item => {
+  item.addEventListener("click", () => switchTab(item.dataset.tab));
+});
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll(".tab-item").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  $("tab-bookings").style.display = tab === "bookings" ? "flex" : "none";
+  $("tab-offers").style.display = tab === "offers" ? "flex" : "none";
+  $("tab-history").style.display = tab === "history" ? "flex" : "none";
+  $("tab-finance").style.display = tab === "finance" ? "flex" : "none";
+  $("tab-settings").style.display = tab === "settings" ? "flex" : "none";
+  $("tab-stats").style.display = tab === "stats" ? "flex" : "none";
+  $("main-title").textContent = tab === "bookings" ? "Réservations" : tab === "stats" ? "Tableau de bord" : tab === "offers" ? "Mes offres" : tab === "history" ? "Historique" : tab === "finance" ? "Revenus" : "Paramètres";
+  $("live-wrap").style.visibility = tab === "bookings" ? "visible" : "hidden";
+
+  if (tab === "bookings") renderBookingsTab();
+  if (tab === "offers") fetchOffers();
+  if (tab === "history") renderHistoryTab();
+  if (tab === "finance") renderFinanceTab();
+  if (tab === "stats") renderStatsTab();
+}
+
+function currentBookings() {
+  return [...BOOKINGS].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+}
+
+const SCAN_BTN = `<div class="scan-btn" id="open-scan" style="grid-column:1/-1">🎫 Contrôler un billet (numéro de confirmation)</div>`;
+function renderBookingsTab() {
+  const bookings = currentBookings();
+  const cat = state.category;
+  if (bookings.length === 0) {
+    $("tab-bookings").innerHTML = SCAN_BTN + `<div class="empty-state">${cat.empty}</div>`;
+  } else {
+    const pend = pendingRefunds();
+    const banner = pend.length ? `<div class="refund-banner" style="grid-column:1/-1">↩︎ ${pend.length} demande${pend.length > 1 ? "s" : ""} de remboursement à approuver</div>` : "";
+    const ordered = [...pend, ...bookings.filter(b => refundState(b) !== "demandé")];
+    $("tab-bookings").innerHTML = SCAN_BTN + banner + ordered.map(bookingCardHTML).join("");
+    bindBookingCards("#tab-bookings");
+  }
+  $("open-scan").addEventListener("click", openScan);
+}
+
+/* ---------------- OFFERS ---------------- */
+let OFFERS = [];
+let editingOfferId = null;
+
+const OFFER_STATUS_LABELS = { en_attente: "En attente de validation", validee: "Validée", rejetee: "Rejetée" };
+
+async function fetchOffers() {
+  $("tab-offers-list").innerHTML = `<div class="empty-state">Chargement…</div>`;
+  try {
+    const res = await fetch(`${API_BASE}/partner/listings`, {
+      headers: { "Authorization": `Bearer ${state.token}` },
+    });
+    if (res.status === 401) { logoutPartner(); return; }
+    const data = await res.json();
+    OFFERS = Array.isArray(data) ? data : [];
+    renderOffersTab();
+  } catch (err) {
+    $("tab-offers-list").innerHTML = `<div class="empty-state">Erreur de chargement. Tire vers le bas pour réessayer.</div>`;
+  }
+}
+
+function renderOffersTab() {
+  if (!OFFERS.length) {
+    $("tab-offers-list").innerHTML = `<div class="empty-state">Aucune offre pour le moment. Crée ta première offre pour commencer à être visible sur Taama Sira.</div>`;
+    return;
+  }
+  $("tab-offers-list").innerHTML = OFFERS.map(o => `
+    <div class="offer-card" data-id="${esc(o.id)}">
+      <div class="offer-card-top">
+        <div>
+          <div class="offer-title">${esc(o.title)}</div>
+          ${o.subtitle ? `<div class="offer-sub">${esc(o.subtitle)}</div>` : ""}
+        </div>
+        <span class="offer-pill ${esc(o.status)}">${esc(OFFER_STATUS_LABELS[o.status] || o.status)}</span>
+      </div>
+      <div class="offer-price">${money(o.price_fcfa)}</div>
+      ${o.status === "rejetee" && o.rejection_reason ? `<div class="offer-reason">Motif : ${esc(o.rejection_reason)}</div>` : ""}
+      ${offerHasPhotos() ? offerPhotosRow(o) : ""}
+      <div style="margin-top:8px;font-size:12px;color:#6B7690;">✏️ Touchez l'offre pour la modifier</div>
+    </div>
+  `).join("");
+  document.querySelectorAll("[data-photos-for]").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const offer = OFFERS.find(o => String(o.id) === btn.dataset.photosFor);
+      if (offer) openOfferForm(offer, { photosOnly: true });
+    });
+  });
+  document.querySelectorAll(".offer-card").forEach(card => {
+    card.addEventListener("click", () => {
+      const offer = OFFERS.find(o => String(o.id) === card.dataset.id);
+      if (!offer) return;
+      openOfferForm(offer);
+    });
+  });
+}
+
+$("offer-new-btn").addEventListener("click", () => openOfferForm(null));
+$("offer-form-back").addEventListener("click", () => showScreen("screen-main"));
+
+// Le secteur du partenaire permet-il des photos (hôtel, appartement, véhicule) ?
+function offerHasPhotos() {
+  return offerFieldsForCurrentPartner().some(f => f.type === "photos");
+}
+function offerPhotos(o) {
+  const m = (o && o.metadata) || {};
+  return Array.isArray(m.photos) ? m.photos : (o && o.image_url ? [o.image_url] : []);
+}
+function offerPhotosRow(o) {
+  const ph = offerPhotos(o);
+  const thumbs = ph.slice(0, 4).map(u => `<img src="${esc(photoSrc(u))}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;" />`).join("");
+  return `<div style="display:flex;align-items:center;gap:6px;margin-top:10px;">
+    ${thumbs}
+    <button type="button" data-photos-for="${esc(o.id)}" style="margin-left:auto;border:1.5px solid #D4AF37;background:#FFF8E1;color:#1B2A4A;font-weight:700;font-size:12.5px;border-radius:10px;padding:8px 12px;cursor:pointer;">
+      📷 ${ph.length ? "Modifier les photos (" + ph.length + "/6)" : "Ajouter des photos"}
+    </button></div>`;
+}
+
+function offerFieldsForCurrentPartner() {
+  return OFFER_FIELDS[state.category.type] || OFFER_FIELDS.hotel;
+}
+
+let photosOnlyMode = false;
+function openOfferForm(existingOffer, opts) {
+  editingOfferId = existingOffer ? existingOffer.id : null;
+  photosOnlyMode = !!(existingOffer && opts && opts.photosOnly);
+  $("offer-form-title").textContent = photosOnlyMode ? "Photos de l'offre" : (existingOffer ? "Modifier l'offre" : "Nouvelle offre");
+  $("offer-form-error").textContent = "";
+  $("offer-form-submit").textContent = photosOnlyMode ? "Enregistrer les photos" : "Envoyer à Taama Sira pour validation";
+
+  const fields = offerFieldsForCurrentPartner().filter(f => !photosOnlyMode || f.type === "photos");
+  const warnValidated = !photosOnlyMode && existingOffer && existingOffer.status === "validee";
+  const meta = (existingOffer && existingOffer.metadata) || {};
+  const partnerName = state.partner ? state.partner.name : "";
+
+  $("offer-form-body").innerHTML = (warnValidated ? `<div style="background:#FFF8E1;color:#1B2A4A;border:1px solid #D4AF37;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:14px;line-height:1.4;">
+      ✏️ Cette offre est en ligne. Si vous changez le prix ou les informations, elle sera <b>revérifiée par Taama Sira</b> avant de réapparaître pour les clients.<br/>Pour changer <b>seulement les photos</b>, utilisez le bouton 📷 : l'offre reste en ligne.
+    </div>` : "") + fields.map(f => {
+    const isMeta = f.key.startsWith("meta.");
+    let rawValue = isMeta ? meta[f.key.slice(5)] : (existingOffer ? existingOffer[f.key] : "");
+    const value = rawValue == null ? "" : rawValue;
+
+    // Le nom (Compagnie, Nom de l'hôtel...) correspond toujours au partenaire connecté :
+    // verrouillé, non modifiable, pour éviter toute confusion entre partenaires.
+    if (f.key === "title" && partnerName) {
+      return `<div class="field-group">
+        <div class="field-label">${f.label}</div>
+        <div class="field-input" data-key="${f.key}" data-locked-value="${esc(partnerName)}" style="background:#F0F1F4;color:#6B7690;display:flex;align-items:center;gap:6px;">
+          🔒 ${esc(partnerName)}
+        </div>
+      </div>`;
+    }
+
+    const req = f.required ? `<span class="field-required">*</span>` : "";
+    if (f.type === "photos") {
+      return `<div class="field-group"><div class="field-label">${f.label}</div>
+        <div class="ph-grid" id="ph-grid"></div>
+        <input type="file" id="ph-input" accept="image/*" multiple hidden />
+        <div class="ph-hint">La 1re photo est la photo principale. Touchez une photo pour la mettre en premier.</div></div>`;
+    }
+    if (f.type === "select") {
+      const opts = f.options.map(([v, l]) => `<option value="${esc(v)}" ${String(value) === v ? "selected" : ""}>${esc(l)}</option>`).join("");
+      return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><select class="field-input" data-key="${f.key}"><option value="">— Choisir —</option>${opts}</select></div>`;
+    }
+    if (f.type === "textarea") {
+      return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><textarea class="field-textarea" data-key="${f.key}">${esc(value)}</textarea></div>`;
+    }
+    return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><input class="field-input" type="${f.type}" data-key="${f.key}" value="${esc(value)}" /></div>`;
+  }).join("");
+
+  // Photos : celles déjà enregistrées (ou l'ancienne photo unique)
+  formPhotos = Array.isArray(meta.photos) ? meta.photos.slice(0, MAX_PHOTOS)
+    : (existingOffer && existingOffer.image_url ? [existingOffer.image_url] : []);
+  photosUploading = 0;
+  if ($("ph-grid")) {
+    renderPhotoGrid();
+    $("ph-input").addEventListener("change", (e) => { addPhotos(Array.from(e.target.files || [])); e.target.value = ""; });
+  }
+
+  showScreen("screen-offer-form");
+}
+
+// Enregistre seulement les photos : l'offre garde son statut (une offre validée reste en ligne)
+async function savePhotosOnly() {
+  if (photosUploading > 0) {
+    $("offer-form-error").textContent = "Patientez, les photos sont encore en cours d'envoi…";
+    return;
+  }
+  const btn = $("offer-form-submit");
+  btn.textContent = "Enregistrement…";
+  try {
+    const res = await fetch(`${API_BASE}/partner/listings/${editingOfferId}/photos`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ photos: formPhotos.slice(0, MAX_PHOTOS) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $("offer-form-error").textContent = data.error || "Erreur lors de l'enregistrement."; return; }
+    toast("Photos enregistrées");
+    showScreen("screen-main");
+    await fetchOffers();
+  } catch (err) {
+    $("offer-form-error").textContent = "Erreur de connexion au serveur.";
+  } finally {
+    btn.textContent = "Enregistrer les photos";
+  }
+}
+
+// ---------- Photos de l'offre (jusqu'à 6) ----------
+const MAX_PHOTOS = 6;
+let formPhotos = [];
+let photosUploading = 0;
+
+function photoSrc(u) { return /^\/media\//.test(u) ? API_BASE + u : u; }
+
+function renderPhotoGrid() {
+  const grid = $("ph-grid");
+  if (!grid) return;
+  let html = formPhotos.map((u, i) => `<div class="ph-cell" data-i="${i}">
+      <img src="${esc(photoSrc(u))}" alt="" />
+      ${i === 0 ? '<div class="ph-main">Principale</div>' : ""}
+      <button type="button" class="ph-x" data-rm="${i}" aria-label="Retirer">×</button>
+    </div>`).join("");
+  for (let k = 0; k < photosUploading; k++) html += `<div class="ph-cell ph-loading">Envoi…</div>`;
+  if (formPhotos.length + photosUploading < MAX_PHOTOS) {
+    html += `<button type="button" class="ph-add" id="ph-add"><span>＋</span>Ajouter<br/>${formPhotos.length + photosUploading}/${MAX_PHOTOS}</button>`;
+  }
+  grid.innerHTML = html;
+  const add = $("ph-add");
+  if (add) add.onclick = () => $("ph-input").click();
+  grid.querySelectorAll("[data-rm]").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    formPhotos.splice(Number(b.dataset.rm), 1);
+    renderPhotoGrid();
+  });
+  grid.querySelectorAll(".ph-cell[data-i]").forEach(c => c.onclick = () => {
+    const i = Number(c.dataset.i);
+    if (i > 0) { const [p] = formPhotos.splice(i, 1); formPhotos.unshift(p); renderPhotoGrid(); }
+  });
+}
+
+// Réduit la photo (1600 px max, JPEG) avant l'envoi : rapide même en 3G
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600;
+      const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * r);
+      c.height = Math.round(img.naturalHeight * r);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("conversion")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("lecture")); };
+    img.src = url;
+  });
+}
+
+async function addPhotos(files) {
+  const room = MAX_PHOTOS - formPhotos.length - photosUploading;
+  const take = files.filter(f => /^image\//.test(f.type)).slice(0, Math.max(0, room));
+  if (files.length > take.length) toast(`${MAX_PHOTOS} photos maximum par offre`);
+  if (!take.length) return;
+  $("offer-form-error").textContent = "";
+  photosUploading += take.length;
+  renderPhotoGrid();
+  await Promise.all(take.map(async (file) => {
+    try {
+      const blob = await shrinkPhoto(file);
+      const res = await fetch(`${API_BASE}/partner/photos`, {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg", "Authorization": `Bearer ${state.token}` },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Envoi impossible");
+      if (formPhotos.length < MAX_PHOTOS) formPhotos.push(data.url);
+    } catch (err) {
+      $("offer-form-error").textContent = "Une photo n'a pas pu être envoyée : " + (err.message || "réessayez");
+    } finally {
+      photosUploading--;
+      renderPhotoGrid();
+    }
+  }));
+}
+
+$("offer-form-submit").addEventListener("click", async () => {
+  if (photosOnlyMode) return savePhotosOnly();
+  const fields = offerFieldsForCurrentPartner();
+  const payload = { metadata: {} };
+  let missing = false;
+
+  if (photosUploading > 0) {
+    $("offer-form-error").textContent = "Patientez, les photos sont encore en cours d'envoi…";
+    return;
+  }
+  fields.forEach(f => {
+    if (f.type === "photos") {
+      payload.metadata.photos = formPhotos.slice(0, MAX_PHOTOS);
+      payload.image_url = formPhotos[0] || "";
+      return;
+    }
+    const el = document.querySelector(`[data-key="${f.key}"]`);
+    const val = el ? (el.dataset.lockedValue !== undefined ? el.dataset.lockedValue : el.value.trim()) : "";
+    if (f.required && !val) missing = true;
+    if (f.key.startsWith("meta.")) {
+      payload.metadata[f.key.slice(5)] = val;
+    } else if (f.key === "price_fcfa") {
+      payload.price_fcfa = val ? Number(val) : null;
+    } else {
+      payload[f.key] = val;
+    }
+  });
+
+  if (missing) {
+    $("offer-form-error").textContent = "Merci de remplir tous les champs obligatoires (*).";
+    return;
+  }
+
+  $("offer-form-submit").textContent = "Envoi…";
+  try {
+    const url = editingOfferId ? `${API_BASE}/partner/listings/${editingOfferId}` : `${API_BASE}/partner/listings`;
+    const method = editingOfferId ? "PATCH" : "POST";
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      $("offer-form-error").textContent = data.error || "Erreur lors de l'envoi.";
+      return;
+    }
+    toast(editingOfferId ? "Offre mise à jour, en attente de validation" : "Offre envoyée à Taama Sira pour validation");
+    showScreen("screen-main");
+    await fetchOffers();
+  } catch (err) {
+    $("offer-form-error").textContent = "Erreur de connexion au serveur.";
+  } finally {
+    $("offer-form-submit").textContent = "Envoyer à Taama Sira pour validation";
+  }
+});
+
+const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money", wave: "Wave", orange_money: "Orange Money", moov_money: "Moov Money", manuel: "Manuel" };
+const OPTION_LABELS = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
+const INFO_LABELS = { vehicle_brand: "Marque du véhicule", vehicle_plate: "Immatriculation" };
+
+// Remboursement : 'demandé' (à approuver par la compagnie), 'approuvé', 'refusé', 'effectué'
+function refundState(b) {
+  if (!b.options || !b.options.refund_requested_at) return null;
+  if (b.payment_status === "remboursé" || b.refund_status === "effectué") return "effectué";
+  return b.refund_status || "demandé";
+}
+function refundTagHTML(b) {
+  const st = refundState(b);
+  if (!st) return "";
+  const t = { "demandé": ["↩︎ Remboursement à approuver", "#F6D9D5", "#A63D2F"], "approuvé": ["↩︎ Remboursement approuvé", "#FCE9CC", "#8A4B00"], "refusé": ["↩︎ Remboursement refusé", "#E4E8F0", "#4A5468"], "effectué": ["↩︎ Client remboursé", "#DCEFE2", "#3D6B4F"] }[st];
+  return `<span class="resched-tag" style="background:${t[1]};color:${t[2]}">${t[0]}</span>`;
+}
+function pendingRefunds() { return BOOKINGS.filter(b => refundState(b) === "demandé"); }
+
+function bookingCardHTML(b) {
+  const cls = statusClass(b.status);
+  const label = STATUS_LABELS[b.status] || b.status;
+  return `
+    <div class="booking-card" data-id="${esc(b.id)}">
+      <div class="card-top">
+        <span class="card-ref">${esc(b.reference)}</span>
+        <span class="status-pill ${cls}">${esc(label)}</span>
+      </div>
+      <div class="card-route">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '')}</div>
+      ${(() => { const t = formatDepart(b.departure); if (!t) return ''; const past = b.departure.date && b.departure.date < todayIsoUTC() && !b.boarded_at && b.status === 'Confirmé'; return `<div class="card-depart${past ? ' past' : ''}">🕒 Départ : ${esc(t)}${past ? ' — absent ?' : ''}</div>`; })()}
+      ${b.options && b.options.rescheduled_at ? `<span class="resched-tag">🗓️ Reprogrammé</span>` : ''}
+      ${refundTagHTML(b)}
+      <div class="card-bottom">
+        <span class="card-amount">${money(b.price_fcfa)}</span>
+        <span class="card-date">${formatDate(b.created_at)}</span>
+      </div>
+      ${(() => { const f = financeForBooking(b); return `<div class="card-finance"><span class="commission">Taama Sira : -${money(f.commission)} (${Math.round(f.rate*100)}%)</span><span class="net">Partenaire : ${money(f.net)}</span></div>`; })()}
+      ${b.boarded_at ? `<span class="boarded-tag">✓ Embarqué ${esc(formatDate(b.boarded_at))}</span>` : ''}
+    </div>`;
+}
+
+function bindBookingCards(containerSel) {
+  document.querySelectorAll(containerSel + " .booking-card").forEach(card => {
+    card.addEventListener("click", () => openDetail(card.dataset.id));
+  });
+}
+
+/* ---------------- HISTORY ---------------- */
+const HISTORY_FILTERS = [
+  { label: "Toutes", value: null },
+  { label: "Confirmées", value: "Confirmé" },
+  { label: "Refusées", value: "Rejeté" },
+  { label: "Annulées", value: "Annulé" },
+];
+
+
+function renderHistoryTab() {
+  $("history-filters").innerHTML = HISTORY_FILTERS.map(f => `
+    <div class="filter-chip ${state.historyFilter === f.value ? 'active' : ''}" data-value="${f.value}">${f.label}</div>
+  `).join("");
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      state.historyFilter = chip.dataset.value === "null" ? null : chip.dataset.value;
+      renderHistoryTab();
+    });
+  });
+
+  let bookings = currentBookings();
+  if (state.historyFilter) bookings = bookings.filter(b => b.status === state.historyFilter);
+
+  const list = $("tab-history-list");
+  if (bookings.length === 0) {
+    list.innerHTML = `<div class="empty-state">Aucune réservation trouvée</div>`;
+    return;
+  }
+  list.innerHTML = bookings.map(bookingCardHTML).join("");
+  bindBookingCards("#tab-history-list");
+}
+
+/* ---------------- FINANCE ---------------- */
+function renderFinanceTab() {
+  const rate = commissionRateForPartner();
+  const items = currentBookings().map(financeForBooking);
+  const valid = items.filter(f => !f.excluded);
+  const confirmed = items.filter(f => f.confirmed);
+  const gross = valid.reduce((s,f) => s + f.gross, 0);
+  const commission = confirmed.reduce((s,f) => s + f.commission, 0);
+  const net = confirmed.reduce((s,f) => s + f.net, 0);
+  const pending = valid.filter(f => !f.confirmed).reduce((s,f) => s + f.net, 0);
+  $("finance-content").innerHTML = `
+    <div class="finance-grid">
+      <div class="finance-card"><div class="finance-label">CA réservé</div><div class="finance-value">${money(gross)}</div></div>
+      <div class="finance-card"><div class="finance-label">Commission Taama Sira</div><div class="finance-value">${money(commission)}</div></div>
+      <div class="finance-card"><div class="finance-label">Votre revenu confirmé</div><div class="finance-value">${money(net)}</div></div>
+      <div class="finance-card"><div class="finance-label">En attente</div><div class="finance-value">${money(pending)}</div></div>
+    </div>
+    <div class="finance-note">Taux de commission actuel pour ce secteur : <strong>${Math.round(rate*100)} %</strong>. La commission est calculée sur le montant de chaque réservation. Les réservations refusées ou annulées ne sont pas comptées comme revenus confirmés.</div>
+    <div class="finance-section">
+      <h4>Répartition des réservations confirmées</h4>
+      <div class="detail-row"><span class="label">Réservations confirmées</span><span class="value">${confirmed.length}</span></div>
+      <div class="detail-row"><span class="label">Brut</span><span class="value">${money(confirmed.reduce((s,f)=>s+f.gross,0))}</span></div>
+      <div class="detail-row"><span class="label">Commission Taama Sira</span><span class="value">${money(commission)}</span></div>
+      <div class="detail-row"><span class="label">Net partenaire</span><span class="value">${money(net)}</span></div>
+    </div>
+    <div class="finance-section" id="withdraw-section">
+      <h4>Solde disponible pour retrait</h4>
+      <div class="finance-value" id="withdraw-balance" style="margin-bottom:10px">…</div>
+      <div class="logout-btn" id="withdraw-btn" style="background:var(--navy);cursor:pointer">Demander un retrait</div>
+      <div id="withdraw-history" style="margin-top:14px"></div>
+    </div>`;
+  loadWithdrawSection();
+}
+
+async function loadWithdrawSection() {
+  try {
+    const balRes = await fetch(`${API_BASE}/partner/balance`, {
+      headers: { "Authorization": `Bearer ${state.token}` },
+    });
+    const balData = await balRes.json();
+    const balEl = document.getElementById("withdraw-balance");
+    if (balEl) balEl.textContent = balRes.ok ? money(balData.available_balance || 0) : "Indisponible pour le moment";
+  } catch (e) {
+    const balEl = document.getElementById("withdraw-balance");
+    if (balEl) balEl.textContent = "Indisponible pour le moment";
+  }
+
+  try {
+    const histRes = await fetch(`${API_BASE}/partner/withdrawals`, {
+      headers: { "Authorization": `Bearer ${state.token}` },
+    });
+    const history = await histRes.json();
+    const histEl = document.getElementById("withdraw-history");
+    if (!histEl) return;
+    if (!Array.isArray(history) || !history.length) {
+      histEl.innerHTML = `<div class="detail-row"><span class="label">Aucune demande pour le moment</span></div>`;
+      return;
+    }
+    const STATUS_LABELS_W = { "en_attente": "En attente", "approuvé": "Approuvé", "rejeté": "Rejeté", "payé": "Payé" };
+    histEl.innerHTML = history.map(w => `
+      <div class="detail-row">
+        <span class="label">${formatDate(w.requested_at)}</span>
+        <span class="value">${money(w.amount_fcfa)} · ${esc(STATUS_LABELS_W[w.status] || w.status)}</span>
+      </div>`).join("");
+  } catch (e) {}
+}
+
+document.addEventListener("click", async (e) => {
+  if (e.target && e.target.id === "withdraw-btn") {
+    const amountStr = prompt("Montant à retirer (FCFA) ?");
+    if (!amountStr) return;
+    const amount = Number(amountStr.replace(/[^\d]/g, ""));
+    if (!amount || amount <= 0) { alert("Montant invalide."); return; }
+    const saved = localStorage.getItem("taama_partner_payphone") || "";
+    const phone = (prompt("Numéro Orange Money pour recevoir le paiement ?", saved) || "").trim();
+    if (!phone) return;
+    localStorage.setItem("taama_partner_payphone", phone);
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/partner/withdrawals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+        body: JSON.stringify({ amount_fcfa: amount, account_reference: phone }),
+      });
+    } catch (err) {
+      alert("Pas de connexion internet, réessaie plus tard.");
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { alert(data.error || `Erreur lors de la demande (code ${res.status}).`); return; }
+    alert("Demande de retrait envoyée. Elle sera traitée par Taama Sira.");
+    loadWithdrawSection();
+  }
+});
+
+/* ---------------- DETAIL ---------------- */
+function openDetail(id) {
+  const b = currentBookings().find(x => String(x.id) === String(id));
+  if (!b) return;
+  state.selectedBooking = b;
+
+  const cls = statusClass(b.status);
+  const label = STATUS_LABELS[b.status] || b.status;
+
+  $("detail-ref").textContent = b.reference;
+  $("detail-status").className = "status-pill " + cls;
+  $("detail-status").textContent = label;
+
+  const fin = financeForBooking(b);
+  $("detail-sub").textContent = [b.title, formatDate(b.created_at)].filter(Boolean).join(" · ");
+  $("detail-amount").textContent = money(b.price_fcfa);
+  $("detail-net").textContent = "dont " + money(fin.net) + " pour vous";
+  const tel = b.contact_phone ? String(b.contact_phone).replace(/[^\d+]/g, "") : "";
+  const dep = formatDepart(b.departure);
+  const was = b.options && b.options.rescheduled_from ? formatDepart(b.options.rescheduled_from) : "";
+  $("detail-body").innerHTML = `
+    ${dep ? `
+    <div class="detail-card">
+      <h4>Voyage</h4>
+      <div class="detail-row"><span class="label">Départ prévu</span><span class="value">${esc(dep)}</span></div>
+      ${was ? `<div class="detail-row"><span class="label">Départ initial</span><span class="value" style="text-decoration:line-through;color:#999">${esc(was)}</span></div>` : ''}
+    </div>` : ''}
+    ${(b.passenger_name || b.contact_phone || b.contact_email) ? `
+    <div class="detail-card">
+      <h4>Client</h4>
+      ${b.passenger_name ? `<div class="detail-row"><span class="label">Nom</span><span class="value">${esc(b.passenger_name)}</span></div>` : ''}
+      ${b.passenger_document ? `<div class="detail-row"><span class="label">Document</span><span class="value">${esc(b.passenger_document)}</span></div>` : ''}
+      ${b.contact_phone ? `<div class="detail-row"><span class="label">Téléphone</span><span class="value">${esc(b.contact_phone)}</span></div>` : ''}
+      ${b.contact_email ? `<div class="detail-row"><span class="label">E-mail</span><span class="value">${esc(b.contact_email)}</span></div>` : ''}
+      ${tel ? `<a class="call-btn" href="tel:${esc(tel)}">📞 Appeler le client</a>` : ''}
+    </div>` : ''}
+    <div class="detail-card">
+      <h4>Paiement</h4>
+      <div class="detail-row"><span class="label">Moyen</span><span class="value">${esc(PAYMENT_LABELS[b.payment_method] || b.payment_method || '—')}</span></div>
+      ${b.boarded_at ? `<div class="detail-row"><span class="label">Embarqué le</span><span class="value" style="color:var(--success)">${esc(formatDate(b.boarded_at))}</span></div>` : ''}
+      <div class="detail-row"><span class="label">Payé par le client</span><span class="value">${money(b.price_fcfa)}</span></div>
+      <div class="detail-row"><span class="label">Commission Taama Sira (${Math.round(fin.rate*100)}%)</span><span class="value">-${money(fin.commission)}</span></div>
+      <div class="detail-row"><span class="label">Votre revenu</span><span class="value" style="color:var(--success)">${money(fin.net)}</span></div>
+    </div>
+    ${(b.options && Object.keys(b.options).some(k => OPTION_LABELS[k] && b.options[k])) ? `
+    <div class="detail-card">
+      <h4>Options choisies</h4>
+      ${Object.entries(b.options).filter(([k,v]) => v && OPTION_LABELS[k]).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
+    </div>` : ''}
+    ${(b.options && Object.keys(INFO_LABELS).some(k => b.options[k])) ? `
+    <div class="detail-card">
+      <h4>Véhicule à assurer</h4>
+      ${Object.keys(INFO_LABELS).filter(k => b.options[k]).map(k => `<div class="detail-row"><span class="label">${INFO_LABELS[k]}</span><span class="value">${esc(b.options[k])}</span></div>`).join('')}
+    </div>` : ''}
+  `;
+
+
+  const actionsEl = $("detail-actions");
+  if (cls === "paid") {
+    actionsEl.innerHTML = `
+      <div class="actions-row">
+        <div class="btn-action btn-reject" id="btn-reject">Refuser</div>
+        <div class="btn-action btn-confirm" id="btn-confirm">Confirmer</div>
+      </div>`;
+    $("btn-confirm").addEventListener("click", () => decideBooking(b, "confirmed"));
+    $("btn-reject").addEventListener("click", () => decideBooking(b, "rejected"));
+  } else if (cls === "confirmed" && !b.boarded_at) {
+    const d = b.departure || {};
+    const minDate = todayIsoUTC();
+    actionsEl.innerHTML = `
+      <div class="btn-action btn-confirm" id="btn-resched-open" style="background:#FCE9CC;color:#8A4B00">🗓️ Reprogrammer le voyage</div>
+      <div id="resched-box" hidden>
+        <div style="font-size:13px;color:#C9D3E6;margin:10px 4px 0">Client absent ? Choisissez le nouveau jour et l'heure de départ. Le client est prévenu sur son téléphone.</div>
+        <div class="resched-form">
+          <input type="date" id="resched-date" min="${minDate}" value="${esc(d.date && d.date >= minDate ? d.date : minDate)}">
+          <input type="time" id="resched-time" value="${esc(d.time || '')}">
+          <div class="btn-action btn-confirm" id="btn-resched-save">Enregistrer le nouveau départ</div>
+        </div>
+      </div>`;
+    $("btn-resched-open").addEventListener("click", () => { $("resched-box").hidden = false; $("btn-resched-open").hidden = true; });
+    $("btn-resched-save").addEventListener("click", () => rescheduleBooking(b, $("resched-date").value, $("resched-time").value));
+  } else if (refundState(b) === "demandé") {
+    actionsEl.innerHTML = `
+      <div class="refund-note" style="text-align:left">Le client a demandé le remboursement de ${money(b.refund_fcfa || b.price_fcfa)} le ${esc(formatDate(b.options.refund_requested_at))}${b.options.refund_reason ? ` (« ${esc(b.options.refund_reason)} »)` : ""}. La place est libérée. Si vous approuvez, Taama Sira rembourse le client dans les 24 heures et cette réservation ne compte plus dans vos revenus.</div>
+      <div class="actions-row">
+        <div class="btn-action btn-reject" id="btn-refund-refuse">Refuser</div>
+        <div class="btn-action btn-confirm" id="btn-refund-approve">Approuver le remboursement</div>
+      </div>
+      <div id="refund-refuse-box" hidden style="padding:0 16px 16px">
+        <textarea id="refund-refuse-reason" rows="3" maxlength="300" placeholder="Raison du refus (le client la verra)" style="width:100%;border-radius:10px;padding:10px;font:inherit;border:1px solid rgba(0,0,0,.15)"></textarea>
+        <div class="btn-action btn-reject" id="btn-refund-refuse-send" style="margin-top:8px">Confirmer le refus</div>
+      </div>`;
+    $("btn-refund-approve").addEventListener("click", () => decideRefund(b, true));
+    $("btn-refund-refuse").addEventListener("click", () => { $("refund-refuse-box").hidden = false; $("refund-refuse-reason").focus(); });
+    $("btn-refund-refuse-send").addEventListener("click", () => decideRefund(b, false, $("refund-refuse-reason").value));
+  } else if (refundState(b) === "approuvé") {
+    actionsEl.innerHTML = `<div class="refund-note">Vous avez approuvé le remboursement le ${esc(formatDate(b.options.refund_approved_at))}. Taama Sira rembourse le client au plus tard le ${esc(formatDate(b.options.refund_due_at))}.</div>`;
+  } else if (refundState(b) === "effectué") {
+    actionsEl.innerHTML = `<div class="refund-note">Le client a été remboursé${b.options.refunded_at ? " le " + esc(formatDate(b.options.refunded_at)) : ""}.</div>`;
+  } else if (cls === "rejected") {
+    actionsEl.innerHTML = `<div class="refund-note">Remboursement Mobile Money initié automatiquement pour ce client.</div>`;
+  } else {
+    actionsEl.innerHTML = "";
+  }
+
+  showScreen("screen-detail");
+}
+
+async function decideRefund(b, approve, reason) {
+  reason = String(reason || "").trim();
+  if (!approve && !reason) { toast("Écrivez la raison du refus"); return; }
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/${encodeURIComponent(b.id)}/refund-${approve ? "approve" : "refuse"}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify(approve ? {} : { reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "échec");
+    const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+    if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], ...data };
+    toast(approve ? "Remboursement approuvé — Taama Sira rembourse sous 24 h" : "Remboursement refusé — le billet du client reste valable");
+    openDetail(b.id);
+  } catch (err) {
+    toast("Erreur : " + err.message);
+  }
+}
+
+async function rescheduleBooking(b, date, time) {
+  if (!date) { toast("Choisissez une date"); return; }
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/${encodeURIComponent(b.id)}/reschedule`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ date, time }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "échec");
+    const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+    if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], ...data };
+    toast("Voyage reprogrammé : " + formatDepart(data.departure));
+    openDetail(b.id);
+  } catch (err) {
+    toast("Erreur : " + err.message);
+  }
+}
+
+async function decideBooking(b, newStatus) {
+  const action = newStatus === "confirmed" ? "confirm" : "reject";
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/${esc(b.id)}/${action}`, {
+      method: "PATCH",
+      headers: { "Authorization": `Bearer ${state.token}` },
+    });
+    if (!res.ok) throw new Error("échec");
+    toast(newStatus === "confirmed" ? "Réservation confirmée" : "Réservation refusée — remboursement en cours");
+    setTimeout(() => { showScreen("screen-main"); fetchBookings(); }, 350);
+  } catch (err) {
+    toast("Erreur — action non enregistrée côté serveur");
+  }
+}
+
+$("detail-back").addEventListener("click", () => showScreen("screen-main"));
+$("login-back").addEventListener("click", () => showScreen("screen-select"));
+
+/* ---------------- SETTINGS ---------------- */
+$("push-toggle").addEventListener("click", async () => {
+  if ($("push-toggle").classList.contains("on")) await disablePush();
+  else await enablePush(true);
+});
+$("notif-enable").addEventListener("click", () => enablePush(true));
+
+/* ---------------- NOTIFICATIONS ---------------- */
+const pushSupported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+
+function urlB64ToUint8Array(b64) {
+  const pad = "=".repeat((4 - b64.length % 4) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+}
+
+function setPushUI(on) {
+  $("push-toggle").classList.toggle("on", on);
+  const banner = $("notif-banner");
+  if (on) { banner.hidden = true; return; }
+  if (!pushSupported) {
+    if (isIOS && !isStandalone) {
+      $("notif-banner-text").textContent = "Sur iPhone : installez d'abord l'app (Safari → Partager → « Sur l'écran d'accueil »), puis ouvrez-la depuis l'icône.";
+      $("notif-enable").hidden = true;
+      banner.hidden = false;
+    } else banner.hidden = true;
+    return;
+  }
+  if (Notification.permission === "denied") {
+    $("notif-banner-text").textContent = "Les notifications sont bloquées. Autorisez-les dans les réglages du navigateur pour ce site, puis rechargez la page.";
+    $("notif-enable").hidden = true;
+  } else {
+    $("notif-banner-text").textContent = "Même quand l'application est fermée.";
+    $("notif-enable").hidden = false;
+  }
+  banner.hidden = false;
+}
+
+async function enablePush(userAsked) {
+  if (!pushSupported) { setPushUI(false); if (userAsked) toast("Notifications non disponibles sur cet appareil"); return; }
+  try {
+    const perm = Notification.permission === "granted" ? "granted" : (userAsked ? await Notification.requestPermission() : "default");
+    if (perm !== "granted") { setPushUI(false); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const keyRes = await fetch(`${API_BASE}/partner/push/key`, { headers: { "Authorization": `Bearer ${state.token}` } });
+    if (!keyRes.ok) { setPushUI(false); if (userAsked) toast("Notifications pas encore activées côté serveur"); return; }
+    const { key } = await keyRes.json();
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(key) });
+    const r = await fetch(`${API_BASE}/partner/push/subscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+    });
+    if (!r.ok) throw new Error("abonnement refusé");
+    setPushUI(true);
+    if (userAsked) toast("Notifications activées ✓");
+  } catch (e) {
+    console.error("push:", e);
+    setPushUI(false);
+    if (userAsked) toast("Impossible d'activer les notifications");
+  }
+}
+
+async function disablePush() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await fetch(`${API_BASE}/partner/push/unsubscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      }).catch(() => {});
+      await sub.unsubscribe();
+    }
+  } catch (e) {}
+  setPushUI(false);
+  toast("Notifications désactivées");
+}
+
+// Alerte quand l'app est ouverte : son, vibration, message, et notification si l'onglet est en arrière-plan
+function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [880, 1175, 1568].forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = f; o.type = "sine";
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.16 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.16 + 0.3);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.16); o.stop(ctx.currentTime + i * 0.16 + 0.32);
+    });
+  } catch (e) {}
+}
+function alertNewBookings(fresh) {
+  playChime();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  const msg = fresh.length > 1 ? `${fresh.length} nouvelles réservations` : `Nouvelle réservation ${fresh[0].reference || ""} · ${money(fresh[0].price_fcfa)}`;
+  toast("🔔 " + msg);
+  if (document.hidden && pushSupported && Notification.permission === "granted") {
+    navigator.serviceWorker.ready.then(reg => reg.showNotification("Taama Sira Pro", {
+      body: msg, icon: "icon-192.png", badge: "icon-192.png", tag: "taama-booking", renotify: true,
+    })).catch(() => {});
+  }
+}
+$("change-code-row").addEventListener("click", () => toast("Un nouveau code sera envoyé par l'équipe Taama Sira"));
+$("logout-btn").addEventListener("click", logoutPartner);
+
+/* ---------------- LIVE POLLING (vraies données) ---------------- */
+setInterval(() => {
+  if (state.token && document.getElementById("screen-main").classList.contains("active")) {
+    fetchBookings();
+  }
+}, 15000);
+
+/* ---------------- SESSION HELPERS ---------------- */
+// Fait correspondre le "type" technique du backend (ex: "ticket") au bon secteur affiché
+const TYPE_MAP = { ticket: "bus", vehicle: "car_rental", flight: "airline", apartment: "real_estate" };
+function findCategoryForType(type) {
+  const mapped = TYPE_MAP[type] || type;
+  return CATEGORIES.find(c => c.type === mapped) || { type, label: type, icon: "🏢", empty: "Aucune réservation pour le moment" };
+}
+
+/* ---------------- INSTALLATION (téléphone / ordinateur) ---------------- */
+const PARTNER_URL = "https://taama-backend-production.up.railway.app/partenaire/";
+(function setupInstallBox() {
+  const box = $("install-box"), text = $("install-text"), btn = $("install-btn");
+  $("install-url").textContent = PARTNER_URL;
+  const installed = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+  if (installed) return; // déjà installée : on n'affiche rien
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  if (isIOS) {
+    text.innerHTML = "Sur iPhone, ouvre cette page dans <b>Safari</b>, touche le bouton <b>Partager</b> (carré avec une flèche), puis <b>« Sur l'écran d'accueil »</b>.";
+  } else if (isAndroid) {
+    text.innerHTML = "Sur Android, touche le bouton ci-dessous. S'il n'apparaît pas, ouvre le menu <b>⋮</b> de Chrome puis <b>« Installer l'application »</b>.";
+  } else {
+    text.innerHTML = "Sur ordinateur, clique sur le bouton ci-dessous, ou sur l'icône <b>Installer</b> à droite de la barre d'adresse de Chrome ou Edge.";
+  }
+  box.hidden = false;
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
+  btn.addEventListener("click", async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    const choice = await deferred.userChoice.catch(() => null);
+    deferred = null; btn.hidden = true;
+    if (choice && choice.outcome === "accepted") box.hidden = true;
+  });
+  window.addEventListener("appinstalled", () => { box.hidden = true; });
+})();
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+
+/* ---------------- TABLEAU DE BORD ---------------- */
+let statsPeriod = "semaine";
+let REVIEWS = null;
+async function fetchReviews() {
+  try {
+    const res = await fetch(`${API_BASE}/partner/reviews`, { headers: { "Authorization": `Bearer ${state.token}` } });
+    if (res.ok) REVIEWS = await res.json();
+  } catch (e) {}
+  if (state.activeTab === "stats") renderStatsTab(true);
+}
+function dayKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+function renderStatsTab(skipFetch) {
+  if (!skipFetch) fetchReviews();
+  const now = new Date();
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  if (statsPeriod === "semaine") start.setDate(start.getDate() - 6);
+  if (statsPeriod === "mois") start.setDate(start.getDate() - 29);
+  const inPeriod = BOOKINGS.filter(b => new Date(b.created_at) >= start);
+  const ok = inPeriod.filter(b => statusClass(b.status) === "confirmed");
+  const waiting = inPeriod.filter(b => statusClass(b.status) === "paid").length;
+  const net = ok.reduce((s, b) => s + financeForBooking(b).net, 0);
+  const gross = ok.reduce((s, b) => s + Number(b.price_fcfa || 0), 0);
+
+  // Barres : par tranche de 4 h (aujourd'hui), par jour (semaine), par semaine (mois)
+  let buckets = [];
+  if (statsPeriod === "jour") {
+    for (let h = 0; h < 24; h += 4) buckets.push({ label: h + "h", test: d => dayKey(d) === dayKey(now) && d.getHours() >= h && d.getHours() < h + 4 });
+  } else if (statsPeriod === "semaine") {
+    const names = ["D", "L", "M", "M", "J", "V", "S"];
+    for (let i = 6; i >= 0; i--) { const d0 = new Date(now); d0.setDate(d0.getDate() - i); const k = dayKey(d0); buckets.push({ label: names[d0.getDay()], test: d => dayKey(d) === k }); }
+  } else {
+    for (let w = 3; w >= 0; w--) {
+      const to = new Date(now); to.setHours(23, 59, 59, 999); to.setDate(to.getDate() - w * 7);
+      const from = new Date(to); from.setDate(from.getDate() - 6); from.setHours(0, 0, 0, 0);
+      buckets.push({ label: "S-" + w, test: d => d >= from && d <= to });
+    }
+    buckets[buckets.length - 1].label = "Cette sem.";
+  }
+  const counted = inPeriod.filter(b => statusClass(b.status) !== "rejected");
+  buckets.forEach(bk => { bk.v = counted.filter(b => bk.test(new Date(b.created_at))).length; });
+  const max = Math.max(1, ...buckets.map(b => b.v));
+  const bars = buckets.map(bk => `<div class="bar-col"><span class="bv">${bk.v}</span><div class="bb${bk.v === max && bk.v > 0 ? " top" : ""}" style="height:${Math.round(bk.v / max * 85)}%"></div><span class="bl">${esc(bk.label)}</span></div>`).join("");
+
+  // Offres les plus réservées
+  const byOffer = {};
+  counted.forEach(b => { const k = b.title || "Offre"; byOffer[k] = (byOffer[k] || 0) + 1; });
+  const top = Object.entries(byOffer).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topMax = top.length ? top[0][1] : 1;
+  const topHTML = top.length ? top.map(([t, n]) => `<div class="top-row"><div class="tr-head"><span>${esc(t)}</span><b>${n}</b></div><div class="tr-track"><div class="tr-fill" style="width:${Math.round(n / topMax * 100)}%"></div></div></div>`).join("") : `<div style="color:#8A94A6;font-size:12.5px">Aucune réservation sur la période.</div>`;
+
+  const today = dayKey(now);
+  const scannedToday = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
+
+  let reviewsHTML = `<div style="color:#8A94A6;font-size:12.5px">Chargement des avis…</div>`;
+  if (REVIEWS) {
+    reviewsHTML = REVIEWS.count
+      ? `<div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:24px;color:var(--navy)">${esc(String(REVIEWS.avg).replace(".", ","))}</b><span style="color:#C08A3E">★</span><span style="color:#6B7690;font-size:12.5px">${REVIEWS.count} avis client${REVIEWS.count > 1 ? "s" : ""}</span></div>` +
+        REVIEWS.reviews.slice(0, 4).map(r => `<div class="review-item"><div class="ri-top"><span>${"★".repeat(r.rating)}<span style="color:#D5D9E0">${"★".repeat(5 - r.rating)}</span></span><span style="font-weight:500;color:#8A94A6;font-size:11px">${esc(formatDate(r.created_at))}</span></div>${(r.tags || []).length ? `<div class="ri-tags">${esc(r.tags.join(" · "))}</div>` : ""}${r.comment ? `<div style="margin-top:4px">${esc(r.comment)}</div>` : ""}</div>`).join("")
+      : `<div style="color:#8A94A6;font-size:12.5px">Pas encore d'avis. Les clients peuvent noter votre service après leur voyage.</div>`;
+  }
+
+  const chip = (id, label) => `<div class="filter-chip${statsPeriod === id ? " active" : ""}" data-period="${id}">${label}</div>`;
+  $("tab-stats").innerHTML = `
+    <div class="stats-wrap">
+      <div class="chip-row">${chip("jour", "Aujourd'hui")}${chip("semaine", "7 jours")}${chip("mois", "30 jours")}</div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="k-label">Votre revenu net</div><div class="k-value">${money(net)}</div><div class="k-sub">sur ${money(gross)} encaissés</div></div>
+        <div class="kpi"><div class="k-label">Réservations validées</div><div class="k-value">${ok.length}</div><div class="k-sub">${waiting} en attente</div></div>
+        <div class="kpi"><div class="k-label">Passagers embarqués aujourd'hui</div><div class="k-value">${scannedToday}</div><div class="k-sub">embarquement / arrivée</div></div>
+        <div class="kpi"><div class="k-label">Note des clients</div><div class="k-value">${REVIEWS && REVIEWS.count ? esc(String(REVIEWS.avg).replace(".", ",")) + " / 5" : "—"}</div><div class="k-sub">${REVIEWS ? REVIEWS.count + " avis" : ""}</div></div>
+      </div>
+      <div class="stats-cols">
+        <div class="panel"><h4>Réservations ${statsPeriod === "jour" ? "d'aujourd'hui" : statsPeriod === "semaine" ? "par jour" : "par semaine"}</h4><div class="bars">${bars}</div></div>
+        <div class="panel"><h4>Offres les plus réservées</h4>${topHTML}</div>
+      </div>
+      <div class="panel"><h4>Avis des clients</h4>${reviewsHTML}</div>
+    </div>`;
+  $("tab-stats").querySelectorAll("[data-period]").forEach(el => el.addEventListener("click", () => { statsPeriod = el.dataset.period; renderStatsTab(true); }));
+}
+
+/* ---------------- EMBARQUEMENT (contrôle par numéro de confirmation) ---------------- */
+let scanStream = null, scanTimer = null, scanBusy = false, lastScan = "";
+function updateScanCount() {
+  const today = dayKey(new Date());
+  const n = BOOKINGS.filter(b => b.boarded_at && dayKey(new Date(b.boarded_at)) === today).length;
+  $("scan-count").textContent = n + " passager" + (n > 1 ? "s" : "") + " embarqué" + (n > 1 ? "s" : "") + " aujourd'hui";
+}
+async function openScan() {
+  $("scan-result").innerHTML = "";
+  $("scan-input").value = "";
+  lastScan = "";
+  updateScanCount();
+  showScreen("screen-scan");
+  setTimeout(() => $("scan-input").focus(), 150);
+}
+function closeScan() {
+  if (scanTimer) clearInterval(scanTimer);
+  scanTimer = null;
+  if (scanStream) scanStream.getTracks().forEach(t => t.stop());
+  scanStream = null;
+  showScreen("screen-main");
+  if (state.activeTab === "bookings") renderBookingsTab();
+}
+async function checkTicket(code, confirm) {
+  scanBusy = true;
+  const box = $("scan-result");
+  if (!confirm) box.innerHTML = `<div class="scan-result">Vérification de ${esc(code)}…</div>`;
+  try {
+    const res = await fetch(`${API_BASE}/partner/bookings/scan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify({ code, confirm }),
+    });
+    if (res.status === 401) { closeScan(); logoutPartner(); return; }
+    const data = await res.json().catch(() => ({}));
+    const b = data.booking;
+    if (b && data.result === "boarded") {
+      const i = BOOKINGS.findIndex(x => String(x.id) === String(b.id));
+      if (i >= 0) BOOKINGS[i] = { ...BOOKINGS[i], boarded_at: b.boarded_at };
+      updateScanCount();
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    const look = {
+      valid:   { c: "#2E7D32", i: "✓", t: "Billet valide" },
+      boarded: { c: "#2E7D32", i: "✓", t: "Embarquement confirmé — bon voyage !" },
+      already: { c: "#C77700", i: "!", t: "Déjà embarqué" },
+      not_confirmed: { c: "#C77700", i: "!", t: data.error || "Réservation non validée" },
+      missed:    { c: "#B33A3A", i: "!", t: data.error || "Départ passé" },
+      not_today: { c: "#C77700", i: "!", t: data.error || "Ce billet n'est pas pour aujourd'hui" },
+      unknown: { c: "#B33A3A", i: "✕", t: data.error || "Billet inconnu" },
+      invalid: { c: "#B33A3A", i: "✕", t: data.error || "Code illisible" },
+    }[data.result] || { c: "#B33A3A", i: "✕", t: data.error || "Erreur, réessayez" };
+    box.innerHTML = `
+      <div class="scan-result">
+        <div class="sr-title" style="color:${look.c}"><span class="sr-dot" style="background:${look.c}">${look.i}</span>${esc(look.t)}</div>
+        ${b ? `<div class="sr-grid">
+          <div><span>Référence</span>${esc(b.reference)}</div>
+          <div><span>Client</span>${esc(b.passenger_name || "—")}</div>
+          <div><span>Offre</span>${esc(b.title || "—")}</div>
+          ${formatDepart(b.departure) ? `<div><span>Départ</span>${esc(formatDepart(b.departure))}</div>` : ""}
+          <div><span>${b.boarded_at ? "Embarqué le" : "Payé"}</span>${esc(b.boarded_at ? formatDate(b.boarded_at) : money(b.price_fcfa))}</div>
+        </div>` : ""}
+        ${data.result === "missed" ? `<button class="sr-btn" id="sr-resched" style="background:#FCE9CC;color:#8A4B00">🗓️ Reprogrammer ce voyage</button>` : ""}
+        ${data.result === "valid" ? `<button class="sr-btn" id="sr-board" style="background:#2E7D32;color:#fff">Confirmer l'embarquement</button>` : ""}
+        <button class="sr-btn" id="sr-next" style="background:#EEF0F3;color:var(--navy)">Billet suivant</button>
+      </div>`;
+    if ($("sr-board")) $("sr-board").addEventListener("click", () => checkTicket(b.reference, true));
+    if ($("sr-resched")) $("sr-resched").addEventListener("click", async () => {
+      if (!BOOKINGS.some(x => String(x.id) === String(b.id))) await fetchBookings();
+      closeScan(); openDetail(b.id);
+      if ($("btn-resched-open")) $("btn-resched-open").click();
+    });
+    $("sr-next").addEventListener("click", () => { box.innerHTML = ""; lastScan = ""; $("scan-input").value = ""; });
+  } catch (e) {
+    box.innerHTML = `<div class="scan-result" style="color:#B33A3A">Pas de connexion. Réessayez.</div>`;
+  } finally {
+    scanBusy = false;
+  }
+}
+$("scan-back").addEventListener("click", closeScan);
+$("scan-check").addEventListener("click", () => { const v = $("scan-input").value.trim(); if (v) checkTicket(v, false); });
+$("scan-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { const v = e.target.value.trim(); if (v) checkTicket(v, false); } });
+
+/* ---------------- CHAUFFEUR TAXI : PARTAGE DE POSITION ---------------- */
+// Quand le chauffeur est « En ligne », sa position est envoyée toutes les 15 s environ.
+// Les clients voient alors sa moto / voiture sur la carte (position arrondie, sans nom ni numéro).
+const driver = { online: false, watch: null, last: null, sentAt: 0, beat: null };
+function setupDriverBar() {
+  const isTaxi = state.category && state.category.type === "taxi";
+  $("driver-bar").hidden = !isTaxi;
+  if (!isTaxi) { stopDriver(false); return; }
+  let wanted = false;
+  try { wanted = localStorage.getItem("taama_driver_online") === "1"; } catch (e) {}
+  if (wanted && !driver.online) startDriver(); else renderDriverBar();
+}
+function renderDriverBar(msg) {
+  $("driver-dot").style.background = driver.online ? "#34C759" : "#8A93A6";
+  $("driver-dot").style.boxShadow = driver.online ? "0 0 0 4px rgba(52,199,89,.25)" : "none";
+  $("driver-title").textContent = driver.online ? "En ligne" : "Hors ligne";
+  $("driver-sub").textContent = msg || (driver.online
+    ? "Votre position est partagée avec les clients proches. Gardez l'application ouverte."
+    : "Passez en ligne pour recevoir des courses : les clients verront votre position sur la carte.");
+  $("driver-toggle").textContent = driver.online ? "Passer hors ligne" : "Passer en ligne";
+  $("driver-toggle").style.background = driver.online ? "#FFFFFF22" : "#C08A3E";
+  $("driver-toggle").style.color = driver.online ? "#fff" : "#0A1F3D";
+}
+async function sendDriverLocation(body) {
+  try {
+    const res = await fetch(`${API_BASE}/partner/location`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${state.token}` },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "échec");
+    return true;
+  } catch (e) { renderDriverBar("Position non envoyée (" + e.message + "). Nouvel essai bientôt."); return false; }
+}
+function onDriverPosition(p) {
+  const pos = { lat: p.coords.latitude, lng: p.coords.longitude };
+  const moved = !driver.last || Math.abs(pos.lat - driver.last.lat) + Math.abs(pos.lng - driver.last.lng) > 0.0004;
+  driver.last = pos;
+  if (moved || Date.now() - driver.sentAt > 15000) {
+    driver.sentAt = Date.now();
+    sendDriverLocation({ ...pos, online: true }).then((ok) => ok && renderDriverBar());
+  }
+}
+function startDriver() {
+  if (!navigator.geolocation) { renderDriverBar("Ce téléphone ne permet pas la localisation."); return; }
+  driver.online = true;
+  try { localStorage.setItem("taama_driver_online", "1"); } catch (e) {}
+  renderDriverBar("Localisation en cours…");
+  driver.watch = navigator.geolocation.watchPosition(onDriverPosition, (err) => {
+    stopDriver(true);
+    renderDriverBar(err.code === 1 ? "Autorisez la localisation pour passer en ligne." : "Position introuvable. Réessayez.");
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  // Toutes les 60 s, on renvoie la dernière position (le chauffeur reste visible même à l'arrêt)
+  driver.beat = setInterval(() => { if (driver.last) { driver.sentAt = Date.now(); sendDriverLocation({ ...driver.last, online: true }); } }, 60000);
+}
+function stopDriver(notify) {
+  if (driver.watch != null) navigator.geolocation.clearWatch(driver.watch);
+  if (driver.beat) clearInterval(driver.beat);
+  driver.watch = null; driver.beat = null;
+  const was = driver.online;
+  driver.online = false;
+  if (notify) { try { localStorage.setItem("taama_driver_online", "0"); } catch (e) {} }
+  if (was && notify && state.token) sendDriverLocation({ online: false });
+  if ($("driver-bar")) renderDriverBar();
+}
+$("driver-toggle").addEventListener("click", () => { if (driver.online) stopDriver(true); else startDriver(); });
+
+/* ---------------- INIT ---------------- */
+(function init() {
+  renderSectorGrid();
+  const savedToken = localStorage.getItem("taama_partner_token");
+  const savedPartner = localStorage.getItem("taama_partner_data");
+  if (savedToken && savedPartner) {
+    try {
+      state.token = savedToken;
+      state.partner = JSON.parse(savedPartner);
+      state.category = findCategoryForType(state.partner.type);
+      openMain();
+    } catch {
+      logoutPartner();
+    }
+  }
+})();
+</script>
+<script>
+document.getElementById("back-to-choice").addEventListener("click", function (e) {
+  e.preventDefault();
+  try { localStorage.removeItem("taama_role"); } catch (err) {} // l'app Taama Sira réaffichera « Quel est votre profil ? »
+  location.replace("/app/"); // remplace la page : le Retour ne ramènera pas ici
+});
+window.addEventListener("popstate", function () {
+  if (ignorePop > 0) { ignorePop--; return; }
+  var btn = CHILD_SCREENS[currentScreen] && document.getElementById(CHILD_SCREENS[currentScreen]);
+  if (!btn) return;
+  backFromPhone = true;
+  try { btn.click(); } finally { backFromPhone = false; }
+});
+
+</script>
+</body>
+</html>
