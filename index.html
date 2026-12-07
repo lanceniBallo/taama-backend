@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taama Sira · Réservez vos voyages au Mali</title>
+<meta name="description" content="Billets de bus et d'avion, taxi, hôtels et appartements, location de véhicules et assurance auto au Mali. Réservez en ligne ou avec l'appli Taama Sira.">
+<meta property="og:title" content="Taama Sira · Réservez vos voyages au Mali">
+<meta property="og:description" content="Bus, avion, taxi, hôtels, location de véhicules et assurance : tout se réserve au même endroit.">
+<meta property="og:image" content="https://taamasira.com/assets/logo.png">
+<meta name="theme-color" content="#0A1F3D">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0A1F3D; --navy2:#13294B; --ink:#1B2A4A; --gold:#D4A23A; --gold2:#E8B84E;
+    --green:#3D6B4F; --cream:#F6F1E7; --muted:#5B6782; --line:rgba(27,42,74,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Work Sans',system-ui,sans-serif;color:var(--ink);background:var(--cream);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  h1,h2,h3{font-family:'Fraunces',Georgia,serif;font-weight:700;line-height:1.12;letter-spacing:-.01em}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+  .btn{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:15.5px;border-radius:999px;padding:14px 24px;transition:transform .15s ease, box-shadow .15s ease}
+  .btn:hover{transform:translateY(-1px)}
+  .btn-gold{background:var(--gold);color:var(--navy);box-shadow:0 8px 24px -10px rgba(212,162,58,.8)}
+  .btn-ghost{border:1.5px solid rgba(255,255,255,.35);color:#fff}
+  .btn-ghost:hover{border-color:#fff}
+  .btn-dark{background:var(--navy);color:#fff}
+
+  /* En-tête */
+  header{position:sticky;top:0;z-index:20;background:rgba(10,31,61,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.07)}
+  .nav{display:flex;align-items:center;gap:28px;height:68px}
+  .brand{display:flex;align-items:center;gap:10px;color:#fff;font-family:'Fraunces',serif;font-size:22px;font-weight:700}
+  .brand img{width:38px;height:38px;border-radius:50%;background:#fff}
+  .brand b{color:var(--gold2)}
+  .nav-links{display:flex;gap:24px;margin-left:12px}
+  .nav-links a{color:rgba(255,255,255,.75);font-size:14.5px}
+  .nav-links a:hover{color:#fff}
+  .login-link{margin-left:auto;color:#fff;font-weight:600;font-size:14.5px}
+  .login-link:hover{color:var(--gold2)}
+  .brand span,.login-link{white-space:nowrap}
+  @media (max-width:480px){.nav{gap:14px}.brand{font-size:19px}.brand img{width:32px;height:32px}.login-link{font-size:13.5px}.nav .btn{padding:9px 14px;font-size:13px}}
+  .nav .btn{padding:10px 18px;font-size:14px}
+  @media (max-width:860px){.nav-links{display:none}}
+
+  /* Boutons de téléchargement (style magasin d'applis) */
+  .stores{display:flex;flex-wrap:wrap;gap:12px}
+  .store{display:inline-flex;align-items:center;gap:12px;background:#000;color:#fff;border:1.5px solid rgba(255,255,255,.25);border-radius:14px;padding:10px 18px 10px 14px;min-width:200px;transition:transform .15s ease}
+  .store:hover{transform:translateY(-1px);border-color:#fff}
+  .store svg{width:28px;height:28px;flex-shrink:0}
+  .store small{display:block;font-size:11px;opacity:.75;line-height:1.1}
+  .store strong{display:block;font-size:17px;font-weight:600;line-height:1.2}
+  .store.soon{opacity:.75}
+  .store .tag{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--gold);color:var(--navy);border-radius:999px;padding:2px 8px}
+  .ios-note{font-size:13px;color:rgba(255,255,255,.65);margin-top:10px}
+
+  /* Accueil */
+  .hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(212,162,58,.20),transparent 60%),linear-gradient(180deg,var(--navy),var(--navy2));color:#fff;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-top:72px}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gold2);margin-bottom:18px}
+  .eyebrow::before{content:"";width:22px;height:2px;background:var(--gold2)}
+  .hero h1{font-size:clamp(38px,5.4vw,62px);margin-bottom:20px}
+  .hero h1 em{font-style:normal;color:var(--gold2)}
+  .hero p.lead{font-size:18px;color:rgba(255,255,255,.78);max-width:540px;margin-bottom:32px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:28px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:72px}
+  .chips span{font-size:13px;color:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:6px 12px}
+  .phone{justify-self:center;width:300px;border-radius:44px;padding:12px;background:#050f20;box-shadow:0 40px 80px -30px rgba(0,0,0,.7),0 0 0 1.5px rgba(255,255,255,.08) inset;transform:translateY(60px) rotate(3deg);margin-top:-20px}
+  .phone img{display:block;width:100%;border-radius:34px}
+  @media (max-width:860px){
+    .hero-grid{grid-template-columns:1fr;padding-top:40px}
+    .phone{width:250px;transform:none;margin:0 auto -80px}
+    .chips{padding-bottom:20px}
+  }
+
+  section{padding:96px 0}
+  .head{max-width:640px;margin-bottom:44px}
+  .head h2{font-size:clamp(30px,3.6vw,42px);margin-bottom:12px}
+  .head p{color:var(--muted);font-size:17px}
+  .kicker{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--green);margin-bottom:10px}
+
+  /* Services */
+  #services{padding-top:120px}
+  .services{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .svc{background:#fff;border:1px solid var(--line);border-radius:20px;padding:26px;display:flex;flex-direction:column;gap:10px;transition:transform .2s ease, box-shadow .2s ease}
+  .svc:hover{transform:translateY(-3px);box-shadow:0 18px 40px -24px rgba(10,31,61,.45)}
+  .svc .ic{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:24px}
+  .svc h3{font-size:21px}
+  .svc p{color:var(--muted);font-size:15px;flex:1}
+  .svc .go{font-weight:600;font-size:14.5px;color:var(--green)}
+  @media (max-width:860px){.services{grid-template-columns:1fr 1fr}#services{padding-top:130px}}
+  @media (max-width:540px){.services{grid-template-columns:1fr}}
+
+  /* Étapes */
+  .steps-bg{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;counter-reset:s}
+  .step{position:relative;padding-top:58px}
+  .step::before{counter-increment:s;content:counter(s);position:absolute;top:0;left:0;width:42px;height:42px;border-radius:50%;background:var(--navy);color:var(--gold2);font-family:'Fraunces',serif;font-weight:700;font-size:20px;display:grid;place-items:center}
+  .step h3{font-size:21px;margin-bottom:8px}
+  .step p{color:var(--muted);font-size:15.5px}
+  @media (max-width:760px){.steps{grid-template-columns:1fr}}
+
+  /* Appli */
+  .app-band{background:var(--navy);color:#fff;border-radius:28px;padding:48px;display:grid;grid-template-columns:1.3fr 1fr;gap:32px;align-items:center;position:relative;overflow:hidden}
+  .app-band::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(212,162,58,.35),transparent 65%)}
+  .app-band h2{font-size:clamp(28px,3.2vw,38px);margin-bottom:12px}
+  .app-band p{color:rgba(255,255,255,.75)}
+  .app-actions{display:flex;flex-direction:column;gap:12px;position:relative;z-index:1}
+  .app-actions small{color:rgba(255,255,255,.6);font-size:13px}
+  @media (max-width:760px){.app-band{grid-template-columns:1fr;padding:32px 24px}}
+
+  /* Installation manuelle */
+  .install{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .icard{background:#fff;border:1px solid var(--line);border-radius:22px;padding:28px}
+  .icard h3{font-size:23px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .icard h3 svg{width:28px;height:28px}
+  .icard .sub{color:var(--muted);font-size:15px;margin-bottom:18px}
+  .icard ol{list-style:none;counter-reset:i;display:grid;gap:12px;margin-bottom:22px}
+  .icard li{counter-increment:i;display:flex;gap:12px;font-size:15px}
+  .icard li::before{content:counter(i);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--cream);color:var(--ink);font-weight:700;font-size:13px;display:grid;place-items:center}
+  .icard .warn{font-size:13px;color:var(--muted);background:var(--cream);border-radius:12px;padding:10px 12px;margin-top:14px}
+  @media (max-width:1000px){.install{grid-template-columns:1fr}}
+
+  /* Partenaires */
+  .partner{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+  .ptypes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ptypes div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-weight:500;font-size:15px;display:flex;gap:10px;align-items:center}
+  .partner ul{list-style:none;margin:20px 0 28px;display:grid;gap:10px}
+  .partner li{display:flex;gap:10px;color:var(--muted)}
+  .partner li::before{content:"✓";color:var(--green);font-weight:700}
+  @media (max-width:860px){.partner{grid-template-columns:1fr}}
+
+  /* Contact */
+  .contact{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .ccard{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:6px}
+  .ccard .l{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .ccard .v{font-family:'Fraunces',serif;font-size:22px;font-weight:600}
+  .ccard.wa{background:#1F8A4C;color:#fff;border-color:transparent}
+  .ccard.wa .l{color:rgba(255,255,255,.8)}
+  @media (max-width:760px){.contact{grid-template-columns:1fr}}
+
+  footer{background:var(--navy);color:rgba(255,255,255,.7);padding:40px 0;font-size:14px}
+  .foot{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center}
+  .foot .brand{font-size:19px}
+  .foot nav{display:flex;flex-wrap:wrap;gap:18px;margin-left:auto}
+  .foot nav a:hover{color:#fff}
+  .made{width:100%;border-top:1px solid rgba(255,255,255,.08);padding-top:18px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;font-size:13px}
+  .made a{color:var(--gold2)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#"><img src="assets/logo.png" alt=""><span>Taama Sira<b>.</b></span></a>
+    <nav class="nav-links">
+      <a href="#services">Services</a>
+      <a href="#comment">Comment ça marche</a>
+      <a href="#appli">L'appli</a>
+      <a href="#installer">Installer</a>
+      <a href="#partenaires">Partenaires</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="login-link" href="https://app.taamasira.com/app/?client">Se connecter</a>
+    <a class="btn btn-gold" href="https://app.taamasira.com/app/?client">Réserver</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow">Voyager au Mali</div>
+        <h1>Tous vos trajets,<br><em>une seule appli.</em></h1>
+        <p class="lead">Billets de bus et d'avion, taxi, hôtels et appartements, location de véhicules et assurance auto. Réservez en quelques clics, depuis votre téléphone ou votre ordinateur.</p>
+        <div class="cta">
+          <a class="btn btn-gold" href="https://app.taamasira.com/app/?client">Réserver sur le site →</a>
+        </div>
+        <div class="stores" style="margin-bottom:24px">
+          <a class="store" href="https://app.taamasira.com/telecharger/"><svg viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.13c-1.77 0-3.43.38-4.92 1.01L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48C3.2 11.2 1.03 14.39.8 18.1h22.4c-.23-3.71-2.4-6.9-5.6-8.62zM7 15.25a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg><span><small>Télécharger pour</small><strong>Android</strong></span></a>
+          <a class="store soon" href="#installer"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.68-1.1 1.76-.96 2.8 1.01.08 2.05-.52 2.68-1.28z"/></svg><span><small>Bientôt sur</small><strong>App Store</strong></span><span class="tag">Bientôt</span></a>
+        </div>
+        <div class="chips"><span>🚌 Bus</span><span>✈️ Avion</span><span>🚕 Taxi</span><span>🏨 Hôtels</span><span>🚗 Location</span><span>🛡️ Assurance</span></div>
+      </div>
+      <div class="phone"><img src="assets/appli-accueil.jpg" alt="Écran d'accueil de l'appli Taama Sira"></div>
+    </div>
+  </div>
+
+  <section id="services">
+    <div class="wrap">
+      <div class="head">
+        <div class="kicker">Nos services</div>
+        <h2>Tout ce qu'il faut pour se déplacer</h2>
+        <p>Des partenaires vérifiés par Taama Sira, des prix affichés à l'avance et un reçu pour chaque réservation.</p>
+      </div>
+      <div class="services">
+        <a class="svc" href="https://app.taamasira.com/app/?client&s=tickets">
+          <div class="ic" style="background:#F3EAD8">🚌</div>
+          <h3>Billets de bus et d'avion</h3>
+          <p>Choisissez votre compagnie, votre date et votre place pour voyager entre les villes du Mali et au-delà.</p>
+          <span class="go">Réserver un billet →</span>
+        </a>
+        <a class="svc" href="https://app.taamasira.com/app/?client&s=taxi">
+          <div class="ic" style="background:#FBEBD5">🚕</div>
+          <h3>Taxi voiture et moto</h3>
+          <p>Indiquez votre destination, voyez le prix et les chauffeurs proches sur la carte.</p>
+          <span class="go">Commander un taxi →</span>
+        </a>
+        <a class="svc" href="https://app.taamasira.com/app/?client&s=hotels">
+          <div class="ic" style="background:#E3EFE6">🏨</div>
+          <h3>Hôtels et appartements</h3>
+          <p>Photos, quartier, conditions et prix par nuit : comparez et réservez votre chambre ou votre appartement meublé.</p>
+          <span class="go">Trouver un logement →</span>
+        </a>
+        <a class="svc" href="https://app.taamasira.com/app/?client&s=vehicles">
+          <div class="ic" style="background:#E3E9F3">🚗</div>
+          <h3>Location de véhicules</h3>
+          <p>Louez une voiture avec ou sans chauffeur, pour une journée ou plus.</p>
+          <span class="go">Louer un véhicule →</span>
+        </a>
+        <a class="svc" href="https://app.taamasira.com/app/?client&s=insurance">
+          <div class="ic" style="background:#F6E3E3">🛡️</div>
+          <h3>Assurance auto</h3>
+          <p>Comparez les offres des assureurs partenaires et souscrivez pour votre véhicule.</p>
+          <span class="go">Assurer mon véhicule →</span>
+        </a>
+        <a class="svc" href="https://app.taamasira.com/app/?client">
+          <div class="ic" style="background:#ECE6F4">📋</div>
+          <h3>Suivi de vos réservations</h3>
+          <p>Retrouvez vos billets et reçus, demandez un remboursement si votre voyage est annulé.</p>
+          <span class="go">Mes réservations →</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="comment" class="steps-bg">
+    <div class="wrap">
+      <div class="head">
+        <div class="kicker">Comment ça marche</div>
+        <h2>Réservé en trois étapes</h2>
+      </div>
+      <div class="steps">
+        <div class="step"><h3>Créez votre compte</h3><p>Votre nom, votre numéro et un code personnel. Votre numéro est vérifié une seule fois, par SMS ou WhatsApp.</p></div>
+        <div class="step"><h3>Choisissez</h3><p>Bus, taxi, hôtel, véhicule ou assurance : comparez les offres et les prix des partenaires.</p></div>
+        <div class="step"><h3>Réservez</h3><p>Vous recevez aussitôt votre reçu dans l'appli, à présenter le jour du voyage.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="appli">
+    <div class="wrap">
+      <div class="app-band">
+        <div>
+          <h2>Gardez Taama Sira dans votre poche</h2>
+          <p>Installez l'appli sur votre téléphone pour réserver partout, même en déplacement. Disponible sur Android, bientôt sur iPhone.</p>
+        </div>
+        <div class="app-actions">
+          <div class="stores">
+          <a class="store" href="https://app.taamasira.com/telecharger/"><svg viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.13c-1.77 0-3.43.38-4.92 1.01L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48C3.2 11.2 1.03 14.39.8 18.1h22.4c-.23-3.71-2.4-6.9-5.6-8.62zM7 15.25a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg><span><small>Télécharger pour</small><strong>Android</strong></span></a>
+          <a class="store soon" href="#installer"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.68-1.1 1.76-.96 2.8 1.01.08 2.05-.52 2.68-1.28z"/></svg><span><small>Bientôt sur</small><strong>App Store</strong></span><span class="tag">Bientôt</span></a>
+        </div>
+          <p class="ios-note" id="iphone">Sur iPhone, en attendant l'App Store : ouvrez <b>app.taamasira.com</b> dans Safari, touchez <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>.</p>
+          <a class="btn btn-ghost" style="align-self:flex-start" href="https://app.taamasira.com/app/?client">Utiliser sur ordinateur</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="installer" style="padding-top:20px">
+    <div class="wrap">
+      <div class="head">
+        <div class="kicker">Installation directe</div>
+        <h2>Installer sans Play Store ni App Store</h2>
+        <p>Téléchargez Taama Sira directement depuis notre site, ou utilisez-la sur votre ordinateur.</p>
+      </div>
+      <div class="install">
+        <div class="icard">
+          <h3><svg viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22A11.4 11.4 0 0 0 12 8.13c-1.77 0-3.43.38-4.92 1.01L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48C3.2 11.2 1.03 14.39.8 18.1h22.4c-.23-3.71-2.4-6.9-5.6-8.62zM7 15.25a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg> Android</h3>
+          <p class="sub">Fichier d'installation officiel de Taama Sira (APK).</p>
+          <ol>
+            <li><span>Touchez <b>Télécharger l'APK</b> ci-dessous.</span></li>
+            <li><span>Ouvrez le fichier <b>taama-sira.apk</b> une fois téléchargé.</span></li>
+            <li><span>Si le téléphone le demande, autorisez <b>« Installer des applis inconnues »</b> pour votre navigateur.</span></li>
+            <li><span>Touchez <b>Installer</b>, puis <b>Ouvrir</b>.</span></li>
+          </ol>
+          <a class="btn btn-dark" href="https://app.taamasira.com/telecharger/taama-sira.apk" download>⬇ Télécharger l'APK</a>
+          <p class="warn">Téléchargez l'appli uniquement depuis taamasira.com : nous ne l'envoyons jamais par WhatsApp ou par SMS.</p>
+        </div>
+        <div class="icard">
+          <h3><svg viewBox="0 0 24 24" fill="#1B2A4A" aria-hidden="true"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.68-1.1 1.76-.96 2.8 1.01.08 2.05-.52 2.68-1.28z"/></svg> iPhone</h3>
+          <p class="sub">Sur iPhone, Apple n'autorise pas d'installer un fichier hors de l'App Store. Taama Sira s'installe donc comme une appli web, avec son icône sur l'écran d'accueil.</p>
+          <ol>
+            <li><span>Ouvrez <b>app.taamasira.com</b> avec <b>Safari</b>.</span></li>
+            <li><span>Touchez le bouton <b>Partager</b> (le carré avec une flèche).</span></li>
+            <li><span>Choisissez <b>« Sur l'écran d'accueil »</b>, puis <b>Ajouter</b>.</span></li>
+            <li><span>L'icône Taama Sira apparaît : ouvrez-la comme une appli.</span></li>
+          </ol>
+          <a class="btn btn-dark" href="https://app.taamasira.com/app/?client">Ouvrir sur iPhone</a>
+        </div>
+        <div class="icard" id="ordinateur">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="#1B2A4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg> Ordinateur</h3>
+          <p class="sub">Rien à installer : Taama Sira s'ouvre dans le navigateur (Chrome, Edge, Safari…).</p>
+          <ol>
+            <li><span>Cliquez sur <b>Se connecter</b> en haut de cette page.</span></li>
+            <li><span><b>Déjà un compte ?</b> Entrez votre numéro et votre code personnel.</span></li>
+            <li><span><b>Nouveau ?</b> Remplissez vos informations, puis scannez le QR code affiché avec votre téléphone pour envoyer le message d'activation.</span></li>
+            <li><span>Votre compte s'ouvre tout seul : réservez comme sur l'appli.</span></li>
+          </ol>
+          <a class="btn btn-dark" href="https://app.taamasira.com/app/?client">Se connecter sur ordinateur</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="partenaires" style="padding-top:20px">
+    <div class="wrap partner">
+      <div>
+        <div class="kicker">Devenir partenaire</div>
+        <h2 style="font-size:clamp(30px,3.6vw,42px);margin-bottom:12px">Vendez vos places et vos chambres sur Taama Sira</h2>
+        <p style="color:var(--muted);font-size:17px">Compagnies, hôtels, loueurs, chauffeurs et assureurs : gérez vos offres et vos réservations depuis votre espace partenaire.</p>
+        <ul>
+          <li>Publiez vos offres avec photos, prix et disponibilités</li>
+          <li>Recevez une alerte à chaque nouvelle réservation</li>
+          <li>Suivez vos revenus et vos retraits</li>
+        </ul>
+        <div class="cta" style="margin:0">
+          <a class="btn btn-dark" href="https://wa.me/22374537186?text=Bonjour%20Taama%20Sira%2C%20je%20veux%20devenir%20partenaire">Devenir partenaire</a>
+          <a class="btn" style="border:1.5px solid var(--line)" href="https://app.taamasira.com/partenaire/">Espace partenaire</a>
+        </div>
+      </div>
+      <div class="ptypes">
+        <div>🚌 Compagnies de bus</div>
+        <div>✈️ Compagnies aériennes</div>
+        <div>🏨 Hôtels</div>
+        <div>🏠 Appartements meublés</div>
+        <div>🚗 Loueurs de véhicules</div>
+        <div>🚕 Chauffeurs de taxi</div>
+        <div>🛡️ Assureurs</div>
+        <div>🏢 Agences de voyage</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="contact" style="padding-top:20px">
+    <div class="wrap">
+      <div class="head">
+        <div class="kicker">Contact</div>
+        <h2>Une question ? On vous répond.</h2>
+      </div>
+      <div class="contact">
+        <a class="ccard" href="tel:+22374537186"><span class="l">Appeler</span><span class="v">+223 74 53 71 86</span></a>
+        <a class="ccard wa" href="https://wa.me/22374537186?text=Bonjour%20Taama%20Sira"><span class="l">WhatsApp</span><span class="v">Écrire sur WhatsApp</span></a>
+        <div class="ccard"><span class="l">Adresse</span><span class="v">Bamako, Mali</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <a class="brand" href="#"><img src="assets/logo.png" alt=""><span>Taama Sira<b>.</b></span></a>
+    <nav>
+      <a href="https://app.taamasira.com/app/?client">Réserver</a>
+      <a href="https://app.taamasira.com/partenaire/">Espace partenaire</a>
+      <a href="https://app.taamasira.com/legal/confidentialite.html">Confidentialité</a>
+      <a href="https://app.taamasira.com/legal/supprimer-compte.html">Supprimer mon compte</a>
+    </nav>
+    <div class="made">
+      <span>© <span id="y">2026</span> Taama Sira · Bamako, Mali</span>
+      <span>Conçu par <a href="https://wa.me/22374537186">Aigle d'Afrique</a></span>
+    </div>
+  </div>
+</footer>
+<script>document.getElementById('y').textContent=new Date().getFullYear();</script>
+</body>
+</html>
