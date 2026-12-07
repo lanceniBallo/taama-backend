@@ -150,6 +150,56 @@
   s.addEventListener("click", hide);
 })();
 </script>
+<!-- Ordinateur : panneau de présentation à gauche des écrans de connexion (caché sur téléphone) -->
+<style>
+  #ts-auth-side { display: none; }
+  @media (min-width: 1024px) {
+    body.role-open #ts-auth-side, body.ts-auth #ts-auth-side {
+      display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0; width: 50%; z-index: 10001;
+      padding: 44px 56px; box-sizing: border-box; color: #fff; overflow: hidden;
+      background: radial-gradient(90% 60% at 20% 0%, rgba(212,175,55,.22), transparent 60%), linear-gradient(160deg, #0F2B55 0%, #0A1F3D 55%, #061427 100%);
+      font-family: 'Work Sans', system-ui, sans-serif; border-right: 1px solid rgba(255,255,255,.08); }
+    #ts-auth-side .as-brand { display: flex; align-items: center; gap: 12px; font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: 26px; }
+    #ts-auth-side .as-brand img { width: 46px; height: 46px; border-radius: 50%; background: #fff; }
+    #ts-auth-side .as-brand span { color: #D4AF37; }
+    #ts-auth-side .as-mid { margin: auto 0; max-width: 520px; }
+    #ts-auth-side h2 { font-family: 'Fraunces', Georgia, serif; font-weight: 700; font-size: clamp(34px, 3.4vw, 50px); line-height: 1.1; margin: 0 0 16px; }
+    #ts-auth-side h2 em { font-style: normal; color: #E8B84E; }
+    #ts-auth-side p { color: rgba(255,255,255,.75); font-size: 17px; line-height: 1.55; margin: 0 0 26px; }
+    #ts-auth-side .as-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 30px; }
+    #ts-auth-side .as-chips span { border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px; font-size: 14px; color: rgba(255,255,255,.88); }
+    #ts-auth-side ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    #ts-auth-side li { display: flex; gap: 12px; align-items: center; font-size: 15px; color: rgba(255,255,255,.85); }
+    #ts-auth-side li b { width: 30px; height: 30px; border-radius: 50%; background: rgba(212,175,55,.18); color: #E8B84E; display: grid; place-items: center; font-size: 14px; flex-shrink: 0; }
+    #ts-auth-side .as-foot { display: flex; justify-content: space-between; font-size: 13px; color: rgba(255,255,255,.5); }
+    #ts-auth-side .as-foot a { color: rgba(255,255,255,.7); text-decoration: none; }
+    /* Écran « Quel est votre profil ? » : dans la moitié droite */
+    body.role-open #taama-role .tr-wrap { margin: 0 0 0 50%; width: 50%; max-width: none; padding: 48px max(40px, calc((50vw - 460px) / 2)); justify-content: center; }
+    body.role-open #taama-role .tr-logo, body.role-open #taama-role .tr-brand { display: none; }
+    body.role-open #taama-role h1 { margin-top: 0; font-size: 30px; }
+    body.role-open #taama-role .tr-go { margin-top: 8px; }
+    body.role-open #taama-role .tr-card { cursor: pointer; }
+    body.role-open #taama-role .tr-card:hover { border-color: rgba(212,175,55,.7); }
+    /* Connexion / création de compte : formulaire centré dans la moitié droite */
+    body.ts-auth .dk-main { margin-left: 50% !important; max-width: none !important; padding: 40px !important; min-height: 100vh; display: flex; flex-direction: column; box-sizing: border-box; }
+    body.ts-auth .dk-main > div:first-child { width: 100%; max-width: 440px; margin: auto; padding-top: 0; padding-bottom: 0; }
+    body.ts-auth .ts-auth-logo { display: none; }
+  }
+</style>
+<aside id="ts-auth-side" aria-hidden="true">
+  <div class="as-brand"><img src="icon-192.png" alt=""><div>Taama Sira<span>.</span></div></div>
+  <div class="as-mid">
+    <h2>Tous vos trajets au Mali,<br><em>une seule appli.</em></h2>
+    <p>Billets de bus et d'avion, taxi, hôtels et appartements, location de véhicules et assurance auto : réservez en quelques clics.</p>
+    <div class="as-chips"><span>🚌 Bus</span><span>✈️ Avion</span><span>🚕 Taxi</span><span>🏨 Hôtels</span><span>🚗 Location</span><span>🛡️ Assurance</span></div>
+    <ul>
+      <li><b>✓</b>Partenaires vérifiés par Taama Sira</li>
+      <li><b>✓</b>Prix affichés avant de réserver</li>
+      <li><b>✓</b>Un reçu pour chaque réservation</li>
+    </ul>
+  </div>
+  <div class="as-foot"><span>© Taama Sira · Bamako</span><a href="https://taamasira.com">taamasira.com</a></div>
+</aside>
 <!-- Écran de choix : Particulier ou Professionnel (une seule fois, mémorisé sur l'appareil) -->
 <style>
   #taama-role { position: fixed; inset: 0; z-index: 10000; overflow-y: auto;
@@ -779,7 +829,7 @@ function Login({ onLoggedIn }) {
         className="self-start mb-6"
         style={{ color: "#FFFFFF", fontSize: 26, lineHeight: 1, background: "none", border: "none", padding: "6px 4px", cursor: "pointer" }}
       >←</button>
-      <img src="icon-192.png" alt="Logo Taama Sira" className="mb-4" style={{ width: 76, height: 76, borderRadius: "50%", background: "#FFFFFF", objectFit: "contain", boxShadow: "0 10px 28px rgba(0,0,0,.35)" }} />
+      <img src="icon-192.png" alt="Logo Taama Sira" className="mb-4 ts-auth-logo" style={{ width: 76, height: 76, borderRadius: "50%", background: "#FFFFFF", objectFit: "contain", boxShadow: "0 10px 28px rgba(0,0,0,.35)" }} />
       <div className="mb-8">
         <div style={{ fontWeight: 700, fontSize: 24, color: "#FFFFFF" }}>{step === "code" ? "Code de vérification" : step === "wa" ? (wa && wa.via === "sms" ? "Activation par SMS" : "Activation WhatsApp") : mode === "simple" ? "Connexion" : tab === "login" ? "Connexion" : forgot ? "Nouveau code personnel" : "Créer mon compte"}</div>
         <div style={{ fontSize: 14, color: "#9AA6BD", marginTop: 6 }}>
@@ -824,7 +874,7 @@ function Login({ onLoggedIn }) {
             isDesktop ? (
               <div className="w-full flex flex-col items-center gap-3">
                 <div className="text-sm text-white">Scannez ce code avec l'appareil photo de votre téléphone :</div>
-                <QrCode text={wa.via === "sms" ? wa.sms_link : wa.wa_link} size={190} />
+                <QrCode text={wa.via === "sms" ? wa.sms_link : wa.wa_link} size={170} />
                 <div className="w-full text-[12px] rounded-xl p-3 text-left" style={{ background: "#FFFFFF14", color: "#FFFFFFcc", lineHeight: 1.5 }}>
                   Le message est déjà écrit : envoyez-le depuis le {wa.via === "sms" ? "téléphone" : "WhatsApp"} du <b style={{ color: "#fff" }}>{sentTo}</b>.<br />
                   Sinon, envoyez à la main <b style={{ color: "#fff" }}>{wa.text || wa.code}</b>{wa.via === "sms" && wa.sms_number ? <> par SMS au <b style={{ color: "#fff" }}>{wa.sms_number}</b></> : null}.
@@ -3198,6 +3248,10 @@ function TaamaApp() {
     screenRef.current = next;
     setScreenRaw(next);
   };
+  // Ordinateur : mise en page en deux colonnes pour l'écran de connexion
+  useEffect(() => {
+    document.body.classList.toggle("ts-auth", screen === "login");
+  }, [screen]);
   // Lien direct depuis le site (?s=hotels…) : ouvre la rubrique au démarrage si déjà connecté
   useEffect(() => {
     if (localStorage.getItem("taama_client_token") && DEEP_LINK) setScreen(takeDeepLink());
