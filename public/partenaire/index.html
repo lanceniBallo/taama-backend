@@ -1391,6 +1391,36 @@ $("offer-form-submit").addEventListener("click", async () => {
 
 const PAYMENT_LABELS = { card: "Carte bancaire", orange: "Orange Money", moov: "Moov Money", wave: "Wave", orange_money: "Orange Money", moov_money: "Moov Money", manuel: "Manuel" };
 const OPTION_LABELS = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
+// Course de taxi : boutons gratuits pour se faire guider par Google Maps ou Waze (déjà installés sur le téléphone)
+function coordOk(lat, lng) {
+  const a = Number(lat), o = Number(lng);
+  return Number.isFinite(a) && Number.isFinite(o) && Math.abs(a) <= 90 && Math.abs(o) <= 180 && !(a === 0 && o === 0);
+}
+function gmapsLink(lat, lng, fromLat, fromLng) {
+  const origin = coordOk(fromLat, fromLng) ? `&origin=${Number(fromLat)},${Number(fromLng)}` : "";
+  return `https://www.google.com/maps/dir/?api=1${origin}&destination=${Number(lat)},${Number(lng)}&travelmode=driving`;
+}
+function wazeLink(lat, lng) { return `https://waze.com/ul?ll=${Number(lat)},${Number(lng)}&navigate=yes`; }
+function taxiRouteCard(b) {
+  const o = b.options || {};
+  const hasPick = coordOk(o.pickup_lat, o.pickup_lng);
+  const hasDest = coordOk(o.dest_lat, o.dest_lng);
+  if (!hasPick && !hasDest) return "";
+  const btn = (href, label, bg, fg) => `<a href="${esc(href)}" target="_blank" rel="noopener" style="flex:1;min-width:120px;text-align:center;text-decoration:none;font-weight:700;font-size:13px;padding:11px 10px;border-radius:12px;background:${bg};color:${fg}">${label}</a>`;
+  return `
+    <div class="detail-card">
+      <h4>🧭 Itinéraire de la course</h4>
+      ${o.pickup_label ? `<div class="detail-row"><span class="label">Départ</span><span class="value">${esc(o.pickup_label === "Position actuelle" ? "Position GPS du client" : o.pickup_label)}</span></div>` : ""}
+      ${o.destination_label ? `<div class="detail-row"><span class="label">Arrivée</span><span class="value">${esc(o.destination_label)}</span></div>` : ""}
+      ${o.route_km ? `<div class="detail-row"><span class="label">Distance</span><span class="value">${esc(String(o.route_km))} km</span></div>` : ""}
+      ${hasPick ? `<div style="font-size:12px;font-weight:700;color:#6B7690;margin:12px 0 6px">1. Aller chercher le client</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${btn(gmapsLink(o.pickup_lat, o.pickup_lng), "📍 Google Maps", "#1A73E8", "#fff")}${btn(wazeLink(o.pickup_lat, o.pickup_lng), "🚗 Waze", "#33CCFF", "#0B2540")}</div>` : ""}
+      ${hasDest ? `<div style="font-size:12px;font-weight:700;color:#6B7690;margin:12px 0 6px">2. Emmener le client à destination</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${btn(gmapsLink(o.dest_lat, o.dest_lng, hasPick ? o.pickup_lat : null, hasPick ? o.pickup_lng : null), "🏁 Google Maps", "#1A73E8", "#fff")}${btn(wazeLink(o.dest_lat, o.dest_lng), "🚗 Waze", "#33CCFF", "#0B2540")}</div>` : ""}
+      <div style="font-size:11.5px;color:#6B7690;margin-top:10px">Le guidage vocal s'ouvre dans Google Maps ou Waze (gratuit).</div>
+    </div>`;
+}
+
 const INFO_LABELS = { vehicle_brand: "Marque du véhicule", vehicle_plate: "Immatriculation" };
 
 // Remboursement : 'demandé' (à approuver par la compagnie), 'approuvé', 'refusé', 'effectué'
@@ -1611,6 +1641,7 @@ function openDetail(id) {
       <h4>Options choisies</h4>
       ${Object.entries(b.options).filter(([k,v]) => v && OPTION_LABELS[k]).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
     </div>` : ''}
+    ${taxiRouteCard(b)}
     ${(b.options && b.options.booking_kind === "hourly") ? `
     <div class="detail-card">
       <h4>⏱️ Location à l'heure</h4>
@@ -2111,11 +2142,27 @@ function startDriver() {
   }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   // Toutes les 60 s, on renvoie la dernière position (le chauffeur reste visible même à l'arrêt)
   driver.beat = setInterval(() => { if (driver.last) { driver.sentAt = Date.now(); sendDriverLocation({ ...driver.last, online: true }); } }, 60000);
+  keepScreenOn();
 }
+// En ligne : l'écran reste allumé (sinon le téléphone s'endort et la position n'est plus envoyée). Gratuit, sans appli native.
+async function keepScreenOn() {
+  try {
+    if (!driver.online || !("wakeLock" in navigator) || driver.wake) return;
+    driver.wake = await navigator.wakeLock.request("screen");
+    driver.wake.addEventListener("release", () => { driver.wake = null; });
+  } catch (e) { driver.wake = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !driver.online) return;
+  keepScreenOn();
+  // Retour dans l'appli : on renvoie tout de suite la position
+  if (driver.last) { driver.sentAt = Date.now(); sendDriverLocation({ ...driver.last, online: true }); }
+});
 function stopDriver(notify) {
   if (driver.watch != null) navigator.geolocation.clearWatch(driver.watch);
   if (driver.beat) clearInterval(driver.beat);
   driver.watch = null; driver.beat = null;
+  if (driver.wake) { try { driver.wake.release(); } catch (e) {} driver.wake = null; }
   const was = driver.online;
   driver.online = false;
   if (notify) { try { localStorage.setItem("taama_driver_online", "0"); } catch (e) {} }
