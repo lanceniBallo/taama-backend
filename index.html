@@ -80,6 +80,25 @@
     .hero p.lead{font-size:clamp(17px,1.25vw,20px);max-width:600px}
     #services{padding-top:96px}
   }
+  /* Grands écrans : le contenu s'élargit pour occuper l'écran */
+  @media (min-width:1500px){
+    .wrap{max-width:92vw}
+    .hero-grid{grid-template-columns:1fr 1fr;gap:6vw}
+    .hero h1{font-size:clamp(64px,5.2vw,104px)}
+    .hero p.lead{font-size:clamp(19px,1.2vw,24px);max-width:46vw}
+    .eyebrow{font-size:15px}
+    .btn{font-size:17px;padding:16px 28px}
+    .store{min-width:240px;padding:12px 22px 12px 16px}
+    .store strong{font-size:19px}
+    .chips span{font-size:15px;padding:8px 16px}
+    .phone{width:clamp(340px,21vw,440px)}
+    .nav{height:80px}
+    .nav-links a,.login-link{font-size:16px}
+    .brand{font-size:26px}
+    .hero{min-height:calc(100vh - 80px)}
+    .services{grid-template-columns:repeat(3,1fr);gap:22px}
+    .head{max-width:900px}
+  }
   @media (max-width:860px){
     .hero-grid{grid-template-columns:1fr;padding-top:40px}
     .phone{width:250px;transform:none;margin:0 auto -80px}
