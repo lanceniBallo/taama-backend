@@ -3156,8 +3156,16 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
       {!isTaxi && reference && (
         <div className="w-full bg-white rounded-xl p-4 mt-4 flex flex-col items-center gap-2">
           <QrCode text={reference} size={180} />
-          <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: "#1B2A4A" }}>{reference}</div>
-          <div className="text-xs text-center" style={{ color: "#5B6577" }}>Présentez ce QR code au contrôleur ou à l'accueil. Astuce : faites une capture d'écran pour l'avoir même sans connexion.</div>
+          <div className="w-full flex items-center gap-2 my-1" style={{ color: "#5B6577" }}>
+            <div className="flex-1" style={{ borderTop: "1px dashed #1B2A4A33" }} />
+            <span className="text-[11px] uppercase tracking-wide">ou code à saisir</span>
+            <div className="flex-1" style={{ borderTop: "1px dashed #1B2A4A33" }} />
+          </div>
+          <div className="w-full rounded-xl px-3 py-3 text-center" style={{ background: "#F4F1EA" }}>
+            <div className="text-[11px] uppercase tracking-wide" style={{ color: "#5B6577" }}>Code de vérification</div>
+            <div className="mt-1 select-all" style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 600, fontSize: 22, letterSpacing: "0.08em", color: "#1B2A4A", wordBreak: "break-all" }}>{reference}</div>
+          </div>
+          <div className="text-xs text-center" style={{ color: "#5B6577" }}>Montrez le QR code au contrôleur, ou donnez-lui ce code : il le tape dans son appli Taama Sira. Astuce : faites une capture d'écran pour l'avoir même sans connexion.</div>
         </div>
       )}
 
