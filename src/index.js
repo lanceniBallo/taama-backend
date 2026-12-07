@@ -90,6 +90,9 @@ app.use('/admin', adminBookingsRoutes);
 const driverLocation=require('./routes/driverLocation');
 app.use('/partner',driverLocation.partner); // position en direct des chauffeurs taxi
 app.use('/taxi',driverLocation.pub);
+const media=require('./routes/media');
+app.use('/partner',media.partner); // photos des offres (envoi)
+app.use('/media',media.pub); // photos des offres (affichage)
 app.use('/partner',partnerBookingsRoutes);
 app.use('/partner', partnerListingsRoutes);
 app.use('/admin',adminPartnersRoutes);

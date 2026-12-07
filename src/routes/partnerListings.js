@@ -1,4 +1,5 @@
 const express = require("express");
+const { cleanPhotos } = require('./media');
 const jwt = require("jsonwebtoken");
 const pool = require("../db");
 const adminEvents = require("../adminEvents");
@@ -56,7 +57,10 @@ router.post("/listings", requirePartnerAuth, async (req, res) => {
     if (!partner) return res.status(404).json({ error: "Partenaire introuvable" });
 
     const listingType = PARTNER_TYPE_TO_LISTING_TYPE[partner.type] || partner.type;
-    const { title, subtitle, description, price_fcfa, icon, accent_color, image_url, metadata } = req.body;
+    const { title, subtitle, description, price_fcfa, icon, accent_color, metadata } = req.body;
+    let { image_url } = req.body;
+    const photos = cleanPhotos(metadata);
+    if (photos) image_url = photos[0] || null; // la 1re photo sert de photo principale
 
     if (!title || !price_fcfa) {
       return res.status(400).json({ error: "Le nom et le prix sont obligatoires" });
@@ -84,7 +88,10 @@ router.post("/listings", requirePartnerAuth, async (req, res) => {
 router.patch("/listings/:id", requirePartnerAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, subtitle, description, price_fcfa, icon, accent_color, image_url, metadata } = req.body;
+    const { title, subtitle, description, price_fcfa, icon, accent_color, metadata } = req.body;
+    let { image_url } = req.body;
+    const photos = cleanPhotos(metadata);
+    if (photos) image_url = photos[0] || '';
 
     const { rows: existingRows } = await pool.query(
       "SELECT * FROM listings WHERE id = $1 AND partner_id = $2",
