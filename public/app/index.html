@@ -602,6 +602,7 @@ function DesktopNav({ go, onLogout, current }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <a href="https://taamasira.com" className="text-sm px-3 py-2 rounded-full hover:text-white" style={{ color: "#FFFFFFb3" }}>🌐 Site taamasira.com</a>
           <button onClick={() => go("mybookings")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#C08A3E", color: "#fff" }}>📋 Mes réservations</button>
           <button onClick={() => go("profile")} className="text-sm font-medium px-4 py-2 rounded-full" style={{ background: "#FFFFFF14", color: "#fff" }}>👤 Profil</button>
           <button onClick={onLogout} className="text-sm px-3 py-2 rounded-full" style={{ color: "#E08A7E" }}>Se déconnecter</button>
@@ -1038,6 +1039,7 @@ function SideMenu({ onClose, go, onLogout, user }) {
         </div>
         <div className="mt-6 pt-5" style={{ borderTop: "1px solid #FFFFFF1A" }}>
           {small("🔒  Modifier mon code personnel", to("changepin"))}
+          {small("🌐  Site taamasira.com", () => { window.location.href = "https://taamasira.com"; })}
           {small("📄  Conditions et confidentialité", () => { window.location.href = "/confidentialite"; })}
           {small("🗑️  Supprimer mon compte", () => { window.location.href = "/supprimer-compte"; }, "#E08A7E")}
           {small("↩︎  Se déconnecter", () => { onClose(); onLogout(); }, "#E08A7E")}
