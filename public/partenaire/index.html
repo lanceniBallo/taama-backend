@@ -237,6 +237,15 @@
   .offer-pill.rejetee { background:#F6D6D6; color:#A32C2C; }
   .offer-reason { font-size:11.5px; color:var(--danger); margin-top:6px; }
   .field-group { margin-bottom:14px; }
+  .ph-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .ph-cell { position:relative; aspect-ratio:1; border-radius:12px; overflow:hidden; background:#ffffff14; }
+  .ph-cell img { width:100%; height:100%; object-fit:cover; display:block; }
+  .ph-cell .ph-x { position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:15px; line-height:24px; padding:0; cursor:pointer; }
+  .ph-cell .ph-main { position:absolute; left:4px; bottom:4px; font-size:10px; font-weight:700; background:#E8A33D; color:#1B2A4A; border-radius:6px; padding:2px 6px; }
+  .ph-cell.ph-loading { display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; }
+  .ph-add { aspect-ratio:1; border-radius:12px; border:2px dashed #ffffff55; background:transparent; color:#fff; font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+  .ph-add span { font-size:24px; line-height:1; }
+  .ph-hint { font-size:11.5px; color:#ffffff99; margin-top:6px; }
   .field-label { font-size:12.5px; font-weight:700; color:#fff; margin-bottom:6px; }
   .field-input, .field-textarea {
     width:100%; border:1.5px solid #E2E6ED; border-radius:10px; padding:11px 12px;
@@ -709,7 +718,7 @@ const PARTNER_TYPE_TO_LISTING_TYPE = {
 const OFFER_FIELDS = {
   hotel: [
     { key: "title", label: "Nom de l'hôtel", type: "text", required: true },
-    { key: "image_url", label: "Photo (lien URL)", type: "text" },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
     { key: "meta.city", label: "Ville", type: "text", required: true },
     { key: "meta.address", label: "Adresse", type: "text" },
     { key: "meta.room_type", label: "Type de chambre", type: "text" },
@@ -737,7 +746,7 @@ const OFFER_FIELDS = {
   ],
   car_rental: [
     { key: "title", label: "Véhicule (marque, modèle)", type: "text", required: true },
-    { key: "image_url", label: "Photo (lien URL)", type: "text" },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
     { key: "price_fcfa", label: "Prix / jour (FCFA)", type: "number", required: true },
     { key: "meta.availability", label: "Disponibilité", type: "text" },
     { key: "meta.deposit", label: "Caution (FCFA)", type: "number" },
@@ -761,7 +770,7 @@ const OFFER_FIELDS = {
   ],
   real_estate: [
     { key: "title", label: "Titre de l'annonce", type: "text", required: true },
-    { key: "image_url", label: "Photo (lien URL)", type: "text" },
+    { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
     { key: "meta.city", label: "Ville", type: "text", required: true },
     { key: "meta.address", label: "Adresse", type: "text" },
     { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
@@ -1134,6 +1143,12 @@ function openOfferForm(existingOffer) {
     }
 
     const req = f.required ? `<span class="field-required">*</span>` : "";
+    if (f.type === "photos") {
+      return `<div class="field-group"><div class="field-label">${f.label}</div>
+        <div class="ph-grid" id="ph-grid"></div>
+        <input type="file" id="ph-input" accept="image/*" multiple hidden />
+        <div class="ph-hint">La 1re photo est la photo principale. Touchez une photo pour la mettre en premier.</div></div>`;
+    }
     if (f.type === "select") {
       const opts = f.options.map(([v, l]) => `<option value="${esc(v)}" ${String(value) === v ? "selected" : ""}>${esc(l)}</option>`).join("");
       return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><select class="field-input" data-key="${f.key}"><option value="">— Choisir —</option>${opts}</select></div>`;
@@ -1144,7 +1159,97 @@ function openOfferForm(existingOffer) {
     return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><input class="field-input" type="${f.type}" data-key="${f.key}" value="${esc(value)}" /></div>`;
   }).join("");
 
+  // Photos : celles déjà enregistrées (ou l'ancienne photo unique)
+  formPhotos = Array.isArray(meta.photos) ? meta.photos.slice(0, MAX_PHOTOS)
+    : (existingOffer && existingOffer.image_url ? [existingOffer.image_url] : []);
+  photosUploading = 0;
+  if ($("ph-grid")) {
+    renderPhotoGrid();
+    $("ph-input").addEventListener("change", (e) => { addPhotos(Array.from(e.target.files || [])); e.target.value = ""; });
+  }
+
   showScreen("screen-offer-form");
+}
+
+// ---------- Photos de l'offre (jusqu'à 6) ----------
+const MAX_PHOTOS = 6;
+let formPhotos = [];
+let photosUploading = 0;
+
+function photoSrc(u) { return /^\/media\//.test(u) ? API_BASE + u : u; }
+
+function renderPhotoGrid() {
+  const grid = $("ph-grid");
+  if (!grid) return;
+  let html = formPhotos.map((u, i) => `<div class="ph-cell" data-i="${i}">
+      <img src="${esc(photoSrc(u))}" alt="" />
+      ${i === 0 ? '<div class="ph-main">Principale</div>' : ""}
+      <button type="button" class="ph-x" data-rm="${i}" aria-label="Retirer">×</button>
+    </div>`).join("");
+  for (let k = 0; k < photosUploading; k++) html += `<div class="ph-cell ph-loading">Envoi…</div>`;
+  if (formPhotos.length + photosUploading < MAX_PHOTOS) {
+    html += `<button type="button" class="ph-add" id="ph-add"><span>＋</span>Ajouter<br/>${formPhotos.length + photosUploading}/${MAX_PHOTOS}</button>`;
+  }
+  grid.innerHTML = html;
+  const add = $("ph-add");
+  if (add) add.onclick = () => $("ph-input").click();
+  grid.querySelectorAll("[data-rm]").forEach(b => b.onclick = (e) => {
+    e.stopPropagation();
+    formPhotos.splice(Number(b.dataset.rm), 1);
+    renderPhotoGrid();
+  });
+  grid.querySelectorAll(".ph-cell[data-i]").forEach(c => c.onclick = () => {
+    const i = Number(c.dataset.i);
+    if (i > 0) { const [p] = formPhotos.splice(i, 1); formPhotos.unshift(p); renderPhotoGrid(); }
+  });
+}
+
+// Réduit la photo (1600 px max, JPEG) avant l'envoi : rapide même en 3G
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 1600;
+      const r = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * r);
+      c.height = Math.round(img.naturalHeight * r);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("conversion")), "image/jpeg", 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("lecture")); };
+    img.src = url;
+  });
+}
+
+async function addPhotos(files) {
+  const room = MAX_PHOTOS - formPhotos.length - photosUploading;
+  const take = files.filter(f => /^image\//.test(f.type)).slice(0, Math.max(0, room));
+  if (files.length > take.length) toast(`${MAX_PHOTOS} photos maximum par offre`);
+  if (!take.length) return;
+  $("offer-form-error").textContent = "";
+  photosUploading += take.length;
+  renderPhotoGrid();
+  await Promise.all(take.map(async (file) => {
+    try {
+      const blob = await shrinkPhoto(file);
+      const res = await fetch(`${API_BASE}/partner/photos`, {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg", "Authorization": `Bearer ${state.token}` },
+        body: blob,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Envoi impossible");
+      if (formPhotos.length < MAX_PHOTOS) formPhotos.push(data.url);
+    } catch (err) {
+      $("offer-form-error").textContent = "Une photo n'a pas pu être envoyée : " + (err.message || "réessayez");
+    } finally {
+      photosUploading--;
+      renderPhotoGrid();
+    }
+  }));
 }
 
 $("offer-form-submit").addEventListener("click", async () => {
@@ -1152,7 +1257,16 @@ $("offer-form-submit").addEventListener("click", async () => {
   const payload = { metadata: {} };
   let missing = false;
 
+  if (photosUploading > 0) {
+    $("offer-form-error").textContent = "Patientez, les photos sont encore en cours d'envoi…";
+    return;
+  }
   fields.forEach(f => {
+    if (f.type === "photos") {
+      payload.metadata.photos = formPhotos.slice(0, MAX_PHOTOS);
+      payload.image_url = formPhotos[0] || "";
+      return;
+    }
     const el = document.querySelector(`[data-key="${f.key}"]`);
     const val = el ? (el.dataset.lockedValue !== undefined ? el.dataset.lockedValue : el.value.trim()) : "";
     if (f.required && !val) missing = true;
