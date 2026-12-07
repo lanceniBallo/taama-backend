@@ -1567,6 +1567,23 @@ function ItemDetail({ item, back, onBook }) {
         <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: "#FFFFFF" }}>{item.price}</div>
       </div>
 
+      {(item.city || item.address || item.stars) && (
+        <div className="px-5 mt-5">
+          <div className="text-xs uppercase tracking-wide mb-2" style={{ color: "#FFFFFF99" }}>Adresse</div>
+          <div className="bg-white rounded-xl border border-black/5 text-sm" style={{ color: "#1B2A4A" }}>
+            {[["📍", "Ville", item.city], ["🏘️", "Quartier", item.address], ["🛏️", "Type", item.stars]]
+              .filter((r) => r[2])
+              .map((r, i) => (
+                <div key={i} className="flex items-center gap-3 px-3 py-2.5" style={{ borderTop: i ? "1px solid rgba(0,0,0,0.06)" : "none" }}>
+                  <span style={{ width: 22, textAlign: "center" }}>{r[0]}</span>
+                  <span style={{ color: "#1B2A4A99", minWidth: 70 }}>{r[1]}</span>
+                  <span className="font-medium">{r[2]}</span>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {item.conditions && (
         <div className="px-5 mt-5">
           <div className="text-xs uppercase tracking-wide mb-2" style={{ color: "#FFFFFF99" }}>Conditions</div>
