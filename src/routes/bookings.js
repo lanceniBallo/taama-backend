@@ -45,6 +45,15 @@ router.post('/', requireAuth, async(req,res)=>{
       if(offer<min||offer>max)return res.status(400).json({error:`Prix proposé hors limites (${min} à ${max} FCFA)`});
       price=offer;
     }
+    // Location à l'heure (appartement meublé, hôtel) : prix par heure du partenaire × nombre d'heures
+    const hours=options&&typeof options==='object'?Number(options.duration_hours):NaN;
+    if(options&&options.booking_kind==='hourly'){
+      const meta=listing.metadata&&typeof listing.metadata==='object'?listing.metadata:{};
+      const perHour=Math.round(Number(meta.price_hour));
+      if(!Number.isFinite(perHour)||perHour<=0)return res.status(400).json({error:"Cette offre ne se loue pas à l'heure"});
+      if(!Number.isInteger(hours)||hours<1||hours>12)return res.status(400).json({error:'Durée invalide (1 à 12 heures)'});
+      price=perHour*hours;
+    }
     const {rate,commission,partnerAmount}=splitAmount(price,listing.type,await getLiveCommissionRate(listing.type));
     const client=await pool.connect();
     try{
