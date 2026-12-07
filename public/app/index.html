@@ -346,6 +346,17 @@ function frDay(iso) {
 // Photos envoyées par les partenaires : "/media/<id>" → adresse complète du serveur
 function mediaUrl(u) { return typeof u === "string" && u.startsWith("/media/") ? API_BASE + u : u; }
 
+// Lien direct depuis le site taamasira.com : /app/?client&s=hotels ouvre directement la bonne rubrique
+let DEEP_LINK = (() => {
+  const m = location.search.match(/[?&]s=(hotels|tickets|taxi|vehicles|insurance)\b/);
+  return m ? m[1] : null;
+})();
+function takeDeepLink() {
+  const s = DEEP_LINK || "home";
+  DEEP_LINK = null;
+  return s;
+}
+
 async function fetchListings(type) {
   const rows = await apiCall(`/listings?type=${type}`);
   return rows.map((l) => {
@@ -617,6 +628,8 @@ function Login({ onLoggedIn }) {
   const [channel, setChannel] = useState("sms"); // comment le code a été envoyé
   const [smsFee, setSmsFee] = useState(0); // le code par SMS est payant (WhatsApp gratuit)
   const [step, setStep] = useState("form"); // "form" | "code" | "wa"
+  // Sur ordinateur, le lien SMS/WhatsApp ne s'ouvre pas : on affiche un QR code à scanner avec le téléphone
+  const isDesktop = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches && window.innerWidth >= 900;
   const [wa, setWa] = useState(null); // activation WhatsApp en cours : { sid, code, wa_link, text }
   const [waState, setWaState] = useState("ready"); // ready | waiting | mismatch | expired
   const [waLeft, setWaLeft] = useState(60);
@@ -795,7 +808,7 @@ function Login({ onLoggedIn }) {
               <div className="text-[11px]" style={{ color: "#FFFFFFb3" }}>
                 {waLeft > 0 ? "Votre compte s'active tout seul dès que Taama Sira reçoit votre message." : `Vérifiez dans ${wa.via === "sms" ? "Messages" : "WhatsApp"} que le message est bien parti (bouton Envoyer), puis revenez ici.`}
               </div>
-              <button onClick={openWhatsApp} className="text-xs underline mt-1" style={{ color: "#E8CD7A", background: "none", border: "none" }}>{wa.via === "sms" ? "Rouvrir Messages" : "Rouvrir WhatsApp"}</button>
+              {!isDesktop && <button onClick={openWhatsApp} className="text-xs underline mt-1" style={{ color: "#E8CD7A", background: "none", border: "none" }}>{wa.via === "sms" ? "Rouvrir Messages" : "Rouvrir WhatsApp"}</button>}
             </div>
           ) : waState === "mismatch" ? (
             <div className="w-full text-xs rounded-xl p-3" style={{ background: "#A63D2F33", color: "#FFFFFF" }}>
@@ -808,7 +821,19 @@ function Login({ onLoggedIn }) {
               <button onClick={() => startWhatsApp(wa.via)} className="block mx-auto mt-2 underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Obtenir un nouveau code</button>
             </div>
           ) : (
-            <>
+            isDesktop ? (
+              <div className="w-full flex flex-col items-center gap-3">
+                <div className="text-sm text-white">Scannez ce code avec l'appareil photo de votre téléphone :</div>
+                <QrCode text={wa.via === "sms" ? wa.sms_link : wa.wa_link} size={190} />
+                <div className="w-full text-[12px] rounded-xl p-3 text-left" style={{ background: "#FFFFFF14", color: "#FFFFFFcc", lineHeight: 1.5 }}>
+                  Le message est déjà écrit : envoyez-le depuis le {wa.via === "sms" ? "téléphone" : "WhatsApp"} du <b style={{ color: "#fff" }}>{sentTo}</b>.<br />
+                  Sinon, envoyez à la main <b style={{ color: "#fff" }}>{wa.text || wa.code}</b>{wa.via === "sms" && wa.sms_number ? <> par SMS au <b style={{ color: "#fff" }}>{wa.sms_number}</b></> : null}.
+                </div>
+                <button onClick={() => { setWaLeft(60); setWaState("waiting"); }} className="w-full rounded-xl py-3" style={{ background: "#1F8A4C" }}>
+                  <span className="text-white text-sm font-medium">J'ai envoyé le message</span>
+                </button>
+              </div>
+            ) : <>
               <button onClick={openWhatsApp} className="w-full rounded-xl py-3" style={{ background: wa.via === "sms" ? "#1B2A4A" : "#1F8A4C", border: wa.via === "sms" ? "1px solid #FFFFFF33" : "none" }}>
                 <span className="text-white text-sm font-medium">{wa.via === "sms" ? "✉️ Ouvrir Messages et envoyer" : "💬 Ouvrir WhatsApp et envoyer"}</span>
               </button>
@@ -3173,6 +3198,10 @@ function TaamaApp() {
     screenRef.current = next;
     setScreenRaw(next);
   };
+  // Lien direct depuis le site (?s=hotels…) : ouvre la rubrique au démarrage si déjà connecté
+  useEffect(() => {
+    if (localStorage.getItem("taama_client_token") && DEEP_LINK) setScreen(takeDeepLink());
+  }, []);
   const [checkoutItem, setCheckoutItem] = useState(null);
   const [passengerInfo, setPassengerInfo] = useState(null);
   const [contactInfo, setContactInfo] = useState(null);
@@ -3258,7 +3287,7 @@ function TaamaApp() {
     setUser(authUser);
     localStorage.setItem("taama_client_token", authToken);
     localStorage.setItem("taama_client_user", JSON.stringify(authUser));
-    setScreen("home");
+    setScreen(takeDeepLink());
     loadBookings(authToken);
   };
 
