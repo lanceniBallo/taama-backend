@@ -1722,21 +1722,6 @@ function Hotels({ back, onBook, onViewDetail }) {
               })}
               className="text-left bg-white rounded-xl p-4 border border-black/5 active:scale-[0.98] transition-transform"
             >
-              {(h.photos || []).length > 0 && (
-                <div style={{ position: "relative", margin: "-16px -16px 12px", height: 144, display: "flex", gap: 2, overflow: "hidden", borderRadius: "12px 12px 0 0" }}>
-                  <img src={h.photos[0]} alt="" loading="lazy" style={{ flex: h.photos.length > 1 ? 2 : 1, minWidth: 0, height: "100%", objectFit: "cover" }} />
-                  {h.photos.length > 1 && (
-                    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                      {h.photos.slice(1, 3).map((u, k) => (
-                        <img key={k} src={u} alt="" loading="lazy" style={{ flex: 1, minHeight: 0, width: "100%", objectFit: "cover" }} />
-                      ))}
-                    </div>
-                  )}
-                  {h.photos.length > 1 && (
-                    <div style={{ position: "absolute", right: 8, bottom: 8, color: "#fff", fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 999, background: "rgba(0,0,0,0.55)" }}>📷 {h.photos.length}</div>
-                  )}
-                </div>
-              )}
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-sm font-medium" style={{ color: "#1B2A4A" }}>{h.name}</div>
