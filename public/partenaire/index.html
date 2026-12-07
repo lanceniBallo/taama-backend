@@ -1096,6 +1096,7 @@ function renderOffersTab() {
       <div class="offer-price">${money(o.price_fcfa)}</div>
       ${o.status === "rejetee" && o.rejection_reason ? `<div class="offer-reason">Motif : ${esc(o.rejection_reason)}</div>` : ""}
       ${offerHasPhotos() ? offerPhotosRow(o) : ""}
+      <div style="margin-top:8px;font-size:12px;color:#6B7690;">✏️ Touchez l'offre pour la modifier</div>
     </div>
   `).join("");
   document.querySelectorAll("[data-photos-for]").forEach(btn => {
@@ -1109,11 +1110,6 @@ function renderOffersTab() {
     card.addEventListener("click", () => {
       const offer = OFFERS.find(o => String(o.id) === card.dataset.id);
       if (!offer) return;
-      if (offer.status === "validee") {
-        if (offerHasPhotos()) { openOfferForm(offer, { photosOnly: true }); return; }
-        toast("Cette offre est déjà validée. Contacte Taama Sira pour la modifier.");
-        return;
-      }
       openOfferForm(offer);
     });
   });
@@ -1153,10 +1149,13 @@ function openOfferForm(existingOffer, opts) {
   $("offer-form-submit").textContent = photosOnlyMode ? "Enregistrer les photos" : "Envoyer à Taama Sira pour validation";
 
   const fields = offerFieldsForCurrentPartner().filter(f => !photosOnlyMode || f.type === "photos");
+  const warnValidated = !photosOnlyMode && existingOffer && existingOffer.status === "validee";
   const meta = (existingOffer && existingOffer.metadata) || {};
   const partnerName = state.partner ? state.partner.name : "";
 
-  $("offer-form-body").innerHTML = fields.map(f => {
+  $("offer-form-body").innerHTML = (warnValidated ? `<div style="background:#FFF8E1;color:#1B2A4A;border:1px solid #D4AF37;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:14px;line-height:1.4;">
+      ✏️ Cette offre est en ligne. Si vous changez le prix ou les informations, elle sera <b>revérifiée par Taama Sira</b> avant de réapparaître pour les clients.<br/>Pour changer <b>seulement les photos</b>, utilisez le bouton 📷 : l'offre reste en ligne.
+    </div>` : "") + fields.map(f => {
     const isMeta = f.key.startsWith("meta.");
     let rawValue = isMeta ? meta[f.key.slice(5)] : (existingOffer ? existingOffer[f.key] : "");
     const value = rawValue == null ? "" : rawValue;

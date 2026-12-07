@@ -98,9 +98,7 @@ router.patch("/listings/:id", requirePartnerAuth, async (req, res) => {
       [id, req.partnerId]
     );
     if (!existingRows[0]) return res.status(404).json({ error: "Offre introuvable" });
-    if (existingRows[0].status === "validee") {
-      return res.status(400).json({ error: "Une offre déjà validée ne peut plus être modifiée directement, contacte Taama Sira." });
-    }
+    // Une offre validée peut être modifiée : elle repasse en vérification chez Taama Sira.
 
     const { rows } = await pool.query(
       `UPDATE listings SET
