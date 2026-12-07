@@ -421,6 +421,7 @@ async function fetchListings(type) {
       stars: m.room_type || "",
       price: formatFCFA(l.price_fcfa),
       priceRaw: l.price_fcfa,
+      priceHour: Number(m.price_hour) > 0 ? Math.round(Number(m.price_hour)) : null, // location à l'heure
       photos: (Array.isArray(m.photos) && m.photos.length ? m.photos : (l.image_url ? [l.image_url] : [])).slice(0, 6).map(mediaUrl),
       photo: l.image_url ? mediaUrl((Array.isArray(m.photos) && m.photos[0]) || l.image_url) : null,
       amenities: [],
@@ -1668,6 +1669,15 @@ function ItemDetail({ item, back, onBook }) {
         </div>
       )}
 
+      {item.hourly && (
+        <div className="px-5 mt-4">
+          <div className="rounded-xl px-4 py-3 text-sm flex items-center gap-3" style={{ background: "#FFFFFF14", color: "#fff" }}>
+            <span>⏱️</span>
+            <span>Location à l'heure : <b>{item.hourly.hours} h</b> à partir de <b>{item.hourly.start}</b> · {formatFCFA(item.hourly.perHour)} / h</span>
+          </div>
+        </div>
+      )}
+
       {item.availability && (
         <div className="px-5 mt-4 text-xs" style={{ color: "#FFFFFF99" }}>Disponibilité : {item.availability}</div>
       )}
@@ -1735,6 +1745,10 @@ function Hotels({ back, onBook, onViewDetail }) {
   const [checkin, setCheckin] = useState(() => isoDay(0));
   const [checkout, setCheckout] = useState(() => isoDay(1));
   const [guests, setGuests] = useState(2);
+  // Durée : à la nuit (par défaut) ou à l'heure (1 h, 2 h…)
+  const [stay, setStay] = useState("night"); // "night" | "hour"
+  const [startTime, setStartTime] = useState(() => { const d = new Date(); d.setMinutes(0); d.setHours(d.getHours() + 1); return String(d.getHours()).padStart(2, "0") + ":00"; });
+  const [hours, setHours] = useState(2);
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -1745,7 +1759,7 @@ function Hotels({ back, onBook, onViewDetail }) {
     setSearched(true);
     setLoading(true);
     fetchListings(mode === "hotel" ? "hotel" : "real_estate")
-      .then(setResults)
+      .then((rows) => setResults(stay === "hour" ? rows.filter((r) => r.priceHour) : rows))
       .catch(() => setResults([]))
       .finally(() => setLoading(false));
   };
@@ -1769,16 +1783,42 @@ function Hotels({ back, onBook, onViewDetail }) {
         </button>
       </div>
 
+      <div className="px-5 mt-3">
+        <div className="grid grid-cols-2 p-1 rounded-xl" style={{ background: "#FFFFFF14" }}>
+          {[["night", "🌙 À la nuit"], ["hour", "⏱️ À l'heure"]].map(([k, lbl]) => (
+            <button key={k} onClick={() => { setStay(k); setSearched(false); setResults([]); }} className="rounded-lg py-2 text-xs font-medium"
+              style={{ background: stay === k ? "#FFFFFF" : "transparent", color: stay === k ? "#1B2A4A" : "#FFFFFFcc" }}>{lbl}</button>
+          ))}
+        </div>
+      </div>
+
       <div className="px-5 flex flex-col gap-3 mt-3">
         <Field emoji="📍" label="Ville">
           <input value={city} onChange={(e) => setCity(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
         </Field>
+        {stay === "night" ? (<>
         <Field emoji="📅" label="Arrivée">
           <input type="date" value={checkin} onChange={(e) => setCheckin(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
         </Field>
         <Field emoji="📅" label="Départ">
           <input type="date" value={checkout} onChange={(e) => setCheckout(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
         </Field>
+        </>) : (<>
+        <Field emoji="📅" label="Date">
+          <input type="date" value={checkin} min={isoDay(0)} onChange={(e) => setCheckin(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
+        </Field>
+        <Field emoji="🕒" label="Heure d'arrivée">
+          <input type="time" value={startTime} step="900" onChange={(e) => setStartTime(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
+        </Field>
+        <Field emoji="⏱️" label="Durée">
+          <div className="flex flex-wrap gap-1.5">
+            {[1, 2, 3, 4, 6].map((h) => (
+              <button key={h} onClick={() => setHours(h)} className="px-3 py-1 rounded-full text-xs font-semibold"
+                style={{ background: hours === h ? "#3D6B4F" : "#0000000d", color: hours === h ? "#fff" : "#1B2A4A" }}>{h} h</button>
+            ))}
+          </div>
+        </Field>
+        </>)}
         <Field emoji="👥" label="Voyageurs">
           <div className="flex items-center gap-3">
             <button onClick={() => setGuests(Math.max(1, guests - 1))} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>−</button>
@@ -1796,16 +1836,29 @@ function Hotels({ back, onBook, onViewDetail }) {
       {searched && (
         <div className="px-5 mt-6 lg:mt-0 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
           <div className="text-xs uppercase tracking-wide lg:col-span-2" style={{ color: "#FFFFFF99" }}>
-            {results.length} {mode === "hotel" ? "hôtels" : "appartements meublés"} à {city}
+            {results.length} {mode === "hotel" ? "hôtels" : "appartements meublés"} à {city}{stay === "hour" ? ` · à l'heure (${hours} h)` : ""}
           </div>
           {loading && <div className="text-xs lg:col-span-2" style={{ color: "#FFFFFF99" }}>Chargement des offres…</div>}
           {!loading && results.length === 0 && (
-            <div className="text-xs bg-white/10 rounded-xl p-4 lg:col-span-2" style={{ color: "#FFFFFF99" }}>Aucune offre disponible pour le moment à {city}.</div>
+            <div className="text-xs bg-white/10 rounded-xl p-4 lg:col-span-2" style={{ color: "#FFFFFF99" }}>{stay === "hour" ? `Aucune offre à l'heure pour le moment à ${city}. Essayez « À la nuit ».` : `Aucune offre disponible pour le moment à ${city}.`}</div>
           )}
           {results.map((h, i) => (
             <button
               key={i}
-              onClick={() => onViewDetail({
+              onClick={() => onViewDetail(stay === "hour" ? {
+                ...h,
+                icon: mode === "hotel" ? "🏨" : "🔑",
+                accent,
+                mode: mode,
+                city,
+                price: formatFCFA(h.priceHour * hours),
+                priceRaw: h.priceHour * hours,
+                hourly: { hours, start: startTime, perHour: h.priceHour },
+                subtitle: `${h.zone} · ${checkin} à ${startTime} · ${hours} h (${formatFCFA(h.priceHour)} / h)`,
+                date: checkin,
+                travelTime: startTime,
+                extraOptions: { booking_kind: "hourly", duration_hours: hours, start_time: startTime, price_hour_fcfa: h.priceHour },
+              } : {
                 ...h,
                 icon: mode === "hotel" ? "🏨" : "🔑",
                 accent,
@@ -1822,7 +1875,17 @@ function Hotels({ back, onBook, onViewDetail }) {
                   <div className="text-xs text-black/40 mt-0.5">{h.zone}{h.stars ? " · " + h.stars : ""}</div>
                   <RatingBadge avg={h.ratingAvg} count={h.ratingCount} />
                 </div>
-                <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: accent }}>{h.price}</div>
+                {stay === "hour" ? (
+                  <div className="text-right">
+                    <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: accent }}>{formatFCFA(h.priceHour * hours)}</div>
+                    <div className="text-[11px] text-black/40" style={{ whiteSpace: "nowrap" }}>{formatFCFA(h.priceHour)} / h × {hours} h</div>
+                  </div>
+                ) : (
+                  <div className="text-right">
+                    <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: accent }}>{h.price}</div>
+                    {h.priceHour && <div className="text-[11px] text-black/40" style={{ whiteSpace: "nowrap" }}>ou {formatFCFA(h.priceHour)} / h</div>}
+                  </div>
+                )}
               </div>
               <div className="w-full mt-3 text-xs py-2 rounded-lg border text-center" style={{ borderColor: accent + "55", color: accent }}>
                 Voir la fiche →

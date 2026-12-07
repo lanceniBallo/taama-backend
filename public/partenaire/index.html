@@ -723,6 +723,7 @@ const OFFER_FIELDS = {
     { key: "meta.address", label: "Quartier / adresse", type: "text" },
     { key: "meta.room_type", label: "Type de chambre", type: "text" },
     { key: "price_fcfa", label: "Prix par nuit (FCFA)", type: "number", required: true },
+    { key: "meta.price_hour", label: "Prix par heure (FCFA) — laisser vide si pas de location à l'heure", type: "number" },
     { key: "meta.availability", label: "Disponibilité", type: "text" },
     { key: "meta.conditions", label: "Conditions", type: "textarea" },
   ],
@@ -773,7 +774,8 @@ const OFFER_FIELDS = {
     { key: "photos", label: "Photos (jusqu'à 6)", type: "photos" },
     { key: "meta.city", label: "Ville", type: "text", required: true },
     { key: "meta.address", label: "Quartier / adresse", type: "text" },
-    { key: "price_fcfa", label: "Prix (FCFA)", type: "number", required: true },
+    { key: "price_fcfa", label: "Prix par nuit (FCFA)", type: "number", required: true },
+    { key: "meta.price_hour", label: "Prix par heure (FCFA) — laisser vide si pas de location à l'heure", type: "number" },
     { key: "meta.availability", label: "Disponibilité", type: "text" },
     { key: "meta.conditions", label: "Conditions", type: "textarea" },
   ],
@@ -1323,6 +1325,7 @@ $("offer-form-submit").addEventListener("click", async () => {
   if (photosOnlyMode) return savePhotosOnly();
   const fields = offerFieldsForCurrentPartner();
   const payload = { metadata: {} };
+  let badNumber = null;
   let missing = false;
 
   if (photosUploading > 0) {
@@ -1339,7 +1342,13 @@ $("offer-form-submit").addEventListener("click", async () => {
     const val = el ? (el.dataset.lockedValue !== undefined ? el.dataset.lockedValue : el.value.trim()) : "";
     if (f.required && !val) missing = true;
     if (f.key.startsWith("meta.")) {
-      payload.metadata[f.key.slice(5)] = val;
+      if (f.type === "number" && val !== "") {
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n) || n < 0) { badNumber = f.label; return; }
+        payload.metadata[f.key.slice(5)] = n;
+      } else {
+        payload.metadata[f.key.slice(5)] = val;
+      }
     } else if (f.key === "price_fcfa") {
       payload.price_fcfa = val ? Number(val) : null;
     } else {
@@ -1349,6 +1358,10 @@ $("offer-form-submit").addEventListener("click", async () => {
 
   if (missing) {
     $("offer-form-error").textContent = "Merci de remplir tous les champs obligatoires (*).";
+    return;
+  }
+  if (badNumber) {
+    $("offer-form-error").textContent = "Montant invalide : " + badNumber.split(" — ")[0];
     return;
   }
 
@@ -1597,6 +1610,13 @@ function openDetail(id) {
     <div class="detail-card">
       <h4>Options choisies</h4>
       ${Object.entries(b.options).filter(([k,v]) => v && OPTION_LABELS[k]).map(([k]) => `<div class="detail-row"><span class="label">${esc(OPTION_LABELS[k] || k)}</span><span class="value">✓</span></div>`).join('')}
+    </div>` : ''}
+    ${(b.options && b.options.booking_kind === "hourly") ? `
+    <div class="detail-card">
+      <h4>⏱️ Location à l'heure</h4>
+      <div class="detail-row"><span class="label">Date</span><span class="value">${esc(b.options.travel_date || "")}</span></div>
+      <div class="detail-row"><span class="label">Arrivée</span><span class="value">${esc(b.options.start_time || "")}</span></div>
+      <div class="detail-row"><span class="label">Durée</span><span class="value">${esc(String(b.options.duration_hours || ""))} h</span></div>
     </div>` : ''}
     ${(b.options && Object.keys(INFO_LABELS).some(k => b.options[k])) ? `
     <div class="detail-card">
