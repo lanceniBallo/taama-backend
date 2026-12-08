@@ -28,10 +28,16 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="qrcode.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Work+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Work+Sans:wght@400;500&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  * { font-family: 'Work Sans', sans-serif; }
+  * { font-family: 'Poppins', 'Work Sans', sans-serif; }
   body { margin: 0; }
+  /* Nouveau style : cartes blanches plus arrondies avec ombre douce, titres en gras */
+  .bg-white.rounded-xl, .bg-white.rounded-2xl { border-radius: 18px; box-shadow: 0 8px 24px -16px rgba(0,0,0,.45); }
+  .ts-cta { background: #F5B323 !important; color: #0F1B31 !important; font-weight: 700; border-radius: 16px; box-shadow: 0 10px 24px -12px rgba(245,179,35,.8); }
+  .ts-field-v input, .ts-field-v select { font-size: 16px !important; font-weight: 600; color: #0F1B31 !important; }
+  .ts-cta * { color: #0F1B31 !important; font-weight: 700; }
+
   input[type="date"] {
     min-width: 0;
     max-width: 100%;
@@ -438,6 +444,11 @@ async function fetchListings(type) {
       dateIso: /^\d{4}-\d{2}-\d{2}$/.test(m.date || "") ? m.date : null,
       timeHHMM: /^\d{2}:\d{2}$/.test(m.time || "") ? m.time : null,
       arrive: "",
+      arrTime: /^\d{2}:\d{2}$/.test(m.arrival_time || "") ? m.arrival_time : null, // heure d'arrivée prévue
+      depStation: m.departure_station || "",
+      arrStation: m.arrival_station || "",
+      stops: m.stops === undefined || m.stops === null || m.stops === "" ? null : Number(m.stops),
+      seats: Number.isFinite(Number(m.seats)) && m.seats !== "" && m.seats !== null ? Number(m.seats) : null,
       dep: m.departure || "",
       dest: m.destination || "",
       detail: [m.departure, m.destination].filter(Boolean).join(" → "),
@@ -515,7 +526,7 @@ function ReviewForm({ booking, token, back, onDone }) {
         <div className="w-20 h-20 rounded-full flex items-center justify-center" style={{ background: "#2E7D32" }}>
           <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
         </div>
-        <div className="text-xl text-white" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Merci pour votre avis !</div>
+        <div className="text-xl text-white" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Merci pour votre avis !</div>
         <p className="text-sm" style={{ color: "#C9D1E0" }}>Il aide les autres voyageurs à choisir et {booking.partnerName || "le partenaire"} à s'améliorer.</p>
         <button onClick={back} className="w-full rounded-xl py-3 mt-6" style={{ background: "#1B2A4A" }}><span className="text-white text-sm font-medium">Retour à mes réservations</span></button>
       </div>
@@ -527,7 +538,7 @@ function ReviewForm({ booking, token, back, onDone }) {
       <div className="px-5 flex flex-col gap-5">
         <div>
           <div className="text-xs" style={{ color: "#9AA6BD" }}>{booking.title}{booking.partnerName ? " · " + booking.partnerName : ""}</div>
-          <div className="text-xl mt-1 text-white" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Comment s'est passé votre voyage ?</div>
+          <div className="text-xl mt-1 text-white" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Comment s'est passé votre voyage ?</div>
         </div>
         <div className="flex gap-2">
           {[1, 2, 3, 4, 5].map((i) => (
@@ -552,7 +563,7 @@ function ReviewForm({ booking, token, back, onDone }) {
             className="rounded-xl px-3 py-2.5 text-sm outline-none resize-none" style={{ background: "#FFFFFF", color: "#1B2A4A", fontWeight: 400 }} />
         </label>
         {error && <p className="text-xs" style={{ color: "#E08A7E" }}>{error}</p>}
-        <button onClick={send} disabled={sending} className="w-full rounded-xl py-3" style={{ background: "#C08A3E", opacity: sending ? 0.7 : 1 }}>
+        <button onClick={send} disabled={sending} className="ts-cta w-full py-3.5" style={{ opacity: sending ? 0.7 : 1 }}>
           <span className="text-white text-sm font-medium">{sending ? "Envoi…" : "Envoyer mon avis"}</span>
         </button>
       </div>
@@ -564,11 +575,11 @@ function TopBar({ title, onBack }) {
   return (
     <div className="flex items-center gap-3 px-5 pt-6 pb-4 lg:pt-10 lg:pb-6 lg:gap-4">
       {onBack && (
-        <button onClick={onBack} className="w-9 h-9 lg:w-11 lg:h-11 rounded-full flex items-center justify-center bg-white/70 hover:bg-white transition-colors" style={{ color: "#1B2A4A" }}>
+        <button onClick={onBack} aria-label="Retour" className="w-10 h-10 lg:w-11 lg:h-11 rounded-full flex items-center justify-center transition-colors text-lg" style={{ color: "#FFFFFF", background: "#FFFFFF1f" }}>
           ←
         </button>
       )}
-      <h1 className="text-xl lg:text-3xl tracking-tight" style={{ fontFamily: "'Fraunces', serif", color: "#FFFFFF", fontWeight: 600 }}>
+      <h1 className="text-2xl lg:text-3xl tracking-tight" style={{ fontFamily: "'Poppins', sans-serif", color: "#FFFFFF", fontWeight: 800 }}>
         {title}
       </h1>
     </div>
@@ -630,7 +641,7 @@ function ModuleCard({ emoji, label, sub, color, onClick }) {
       <div className="relative flex items-center justify-between">
         <div>
           <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center mb-3 text-lg">{emoji}</div>
-          <div className="text-white text-lg" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{label}</div>
+          <div className="text-white text-lg" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>{label}</div>
           <div className="text-white/80 text-xs mt-1">{sub}</div>
         </div>
         <div className="text-white text-xl">›</div>
@@ -641,11 +652,11 @@ function ModuleCard({ emoji, label, sub, color, onClick }) {
 
 function Field({ emoji, label, children }) {
   return (
-    <div className="bg-white rounded-xl px-4 py-3 flex items-center gap-3 border border-black/5 overflow-hidden">
-      {emoji && <span>{emoji}</span>}
+    <div className="bg-white rounded-xl px-4 py-3 flex items-center gap-3 overflow-hidden ts-field">
+      {emoji && <span className="text-lg">{emoji}</span>}
       <div className="flex-1 min-w-0">
-        <div className="text-[10px] uppercase tracking-wide text-black/40 mb-0.5">{label}</div>
-        {children}
+        <div className="text-[12px] mb-0.5" style={{ color: "#6B7690" }}>{label}</div>
+        <div className="ts-field-v">{children}</div>
       </div>
     </div>
   );
@@ -919,7 +930,7 @@ function Login({ onLoggedIn }) {
           <Field label="Code personnel">
             {input(loginPin, (v) => setLoginPin(v.replace(/\D/g, "").slice(0, 6)), { type: "password", inputMode: "numeric", autoComplete: "current-password", placeholder: "••••", style: { color: "#1B2A4A", letterSpacing: "0.4em", fontSize: 18 } })}
           </Field>
-          <button onClick={pinLogin} disabled={loading} className="rounded-xl py-3 mt-2" style={{ background: "#C08A3E", opacity: loading ? 0.7 : 1 }}>
+          <button onClick={pinLogin} disabled={loading} className="ts-cta py-3.5 mt-2" style={{ opacity: loading ? 0.7 : 1 }}>
             <span className="text-white text-sm font-semibold">{loading ? "Connexion…" : "Se connecter"}</span>
           </button>
           <button onClick={() => { setTab("signup"); setForgot(true); setError(null); }} className="text-xs underline" style={{ color: "#E8CD7A", background: "none", border: "none" }}>Code oublié ?</button>
@@ -1015,7 +1026,7 @@ function Login({ onLoggedIn }) {
 // ---------------------------------------------------------------------------
 function SideMenu({ onClose, go, onLogout, user }) {
   const item = (label, onClick, color) => (
-    <button onClick={onClick} className="block text-left w-full" style={{ fontFamily: "'Fraunces', serif", fontWeight: 800, fontSize: 26, color: color || "#FFFFFF", padding: "10px 0", letterSpacing: ".5px", background: "none", border: "none" }}>{label}</button>
+    <button onClick={onClick} className="block text-left w-full" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 800, fontSize: 26, color: color || "#FFFFFF", padding: "10px 0", letterSpacing: ".5px", background: "none", border: "none" }}>{label}</button>
   );
   const small = (label, onClick, color) => (
     <button onClick={onClick} className="block text-left w-full text-base" style={{ color: color || "#F0ECE1CC", padding: "9px 0", background: "none", border: "none" }}>{label}</button>
@@ -1192,7 +1203,7 @@ function AdCarousel({ go, height, radius, big, children }) {
             {(ad.title || ad.subtitle) && (
               <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: big ? 48 : 16,
                 background: big ? "linear-gradient(90deg, rgba(10,31,61,.8) 0%, rgba(10,31,61,.1) 70%)" : "linear-gradient(180deg, rgba(10,31,61,0) 30%, rgba(10,31,61,.8) 100%)" }}>
-                {ad.title && <div className="text-white leading-tight" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: big ? 44 : 20, maxWidth: big ? 620 : "none" }}>{ad.title}</div>}
+                {ad.title && <div className="text-white leading-tight" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: big ? 44 : 20, maxWidth: big ? 620 : "none" }}>{ad.title}</div>}
                 {ad.subtitle && <div style={{ color: "rgba(255,255,255,.85)", fontSize: big ? 16 : 12, marginTop: 4 }}>{ad.subtitle}</div>}
               </div>
             )}
@@ -1231,8 +1242,8 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
     <div className="flex items-center gap-2">
       <img src="icon-192.png" alt="Logo Taama Sira" style={{ width: size * 1.7, height: size * 1.7, borderRadius: "50%", background: "#FFFFFF", objectFit: "contain", flexShrink: 0 }} />
       <div className="flex items-baseline gap-0.5">
-        <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: size, color: "#FFFFFF" }}>Taama Sira</span>
-        <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: size, color: "#C08A3E" }}>.</span>
+        <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: size, color: "#FFFFFF" }}>Taama Sira</span>
+        <span style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: size, color: "#C08A3E" }}>.</span>
       </div>
     </div>
   );
@@ -1273,7 +1284,7 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
           <AdCarousel go={go} height={144} radius={16} big={false}>
           <Photo src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=900&q=70" fallbackColor="#1B2A4A" className="rounded-2xl h-36">
               <div className="h-full flex flex-col justify-end p-4">
-                <div className="text-white text-xl leading-tight" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages</div>
+                <div className="text-white text-xl leading-tight" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Réservez vos voyages</div>
                 <div className="text-white/80 text-xs mt-1">Billets, taxi, hôtels, véhicules et assurance</div>
               </div>
             </Photo>
@@ -1281,7 +1292,7 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         </div>
 
         <div className="px-5 mt-6">
-          <div className="text-base mb-3" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Nos services</div>
+          <div className="text-base mb-3" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Nos services</div>
           <div className="grid grid-cols-3 gap-2.5">
             {SERVICES.map((sv) => (
               <button key={sv.label} onClick={() => go(sv.to)}
@@ -1294,14 +1305,14 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         </div>
 
         <div className="px-5 mt-7">
-          <div className="text-base mb-3" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Offres spéciales</div>
+          <div className="text-base mb-3" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Offres spéciales</div>
           <div className="grid grid-cols-2 gap-3">
             {OFFERS.slice(0, 2).map((o) => <OfferCard key={o.title} o={o} h="h-24" />)}
           </div>
         </div>
 
         <div className="px-5 mt-7">
-          <div className="text-sm mb-2" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Besoin d'aide ?</div>
+          <div className="text-sm mb-2" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Besoin d'aide ?</div>
           <div className="flex gap-2">
             <a href="tel:+22374537186" className="flex-1 flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold" style={{ background: "#FFFFFF14", color: "#FFFFFF", border: "1px solid #FFFFFF22" }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#E8CD7A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
@@ -1329,7 +1340,7 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
           <AdCarousel go={go} height={340} radius={24} big={true}>
           <Photo src="https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=1800&q=70" fallbackColor="#1B2A4A" className="rounded-3xl h-[340px]">
               <div className="h-full flex flex-col justify-end p-12" style={{ background: "linear-gradient(90deg, rgba(10,31,61,.85) 0%, rgba(10,31,61,.2) 70%)" }}>
-                <div className="text-white text-5xl leading-tight max-w-xl" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Réservez vos voyages au Mali, en quelques clics</div>
+                <div className="text-white text-5xl leading-tight max-w-xl" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Réservez vos voyages au Mali, en quelques clics</div>
                 <div className="text-white/80 text-base mt-3">Billets de bus et d'avion, taxi, hôtels, location de véhicules et assurance auto.</div>
                 <div className="flex gap-3 mt-6">
                   <button onClick={() => go("tickets")} className="px-6 py-3 rounded-full text-sm font-semibold" style={{ background: "#C08A3E", color: "#fff" }}>Réserver un billet</button>
@@ -1341,7 +1352,7 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         </section>
 
         <section className="max-w-6xl mx-auto px-8 mt-12">
-          <div className="text-2xl mb-5" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Nos services</div>
+          <div className="text-2xl mb-5" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Nos services</div>
           <div className="grid grid-cols-6 gap-4">
             {SERVICES.map((sv) => (
               <button key={sv.label} onClick={() => go(sv.to)}
@@ -1357,7 +1368,7 @@ function Home({ go, bookings, onLogout, onReceipt, onMenu }) {
         </section>
 
         <section className="max-w-6xl mx-auto px-8 mt-12">
-          <div className="text-2xl mb-5" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Offres spéciales</div>
+          <div className="text-2xl mb-5" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Offres spéciales</div>
           <div className="grid grid-cols-4 gap-5">
             {OFFERS.map((o) => <OfferCard key={o.title} o={o} h="h-44" />)}
           </div>
@@ -1395,232 +1406,284 @@ function ServiceTile({ emoji, label, color, onClick }) {
 }
 
 
+// ---------- Billets (bus et avion) : recherche, dates avec prix, horaires, aller-retour ----------
+const BUS_CITIES = ["Bamako", "Kayes", "Sikasso", "Ségou", "Mopti / Sévaré", "Gao", "Tombouctou", "Nioro du Sahel", "Koutiala", "Kita", "San", "Bougouni", "Ouagadougou (Burkina Faso)", "Niamey (Niger)", "Dakar (Sénégal)", "Abidjan (Côte d'Ivoire)", "Conakry (Guinée)"];
+const FLIGHT_CITIES = ["Bamako", "Dakar (Sénégal)", "Abidjan (Côte d'Ivoire)", "Lomé (Togo)", "Casablanca (Maroc)", "Nouakchott (Mauritanie)", "Addis-Abeba (Éthiopie)", "Tunis (Tunisie)", "Istanbul (Turquie)", "Paris (France)", "Conakry (Guinée)", "Gao", "Kayes", "Mopti", "Tombouctou"];
+function normCity(v) { return String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\(.*?\)/g, "").toLowerCase().replace(/[^a-z]/g, ""); }
+function sameCity(a, b) { const x = normCity(a), y = normCity(b); return !!x && !!y && (x.includes(y) || y.includes(x)); }
+function shortCity(v) { return String(v || "").replace(/\s*\(.*?\)\s*/g, "").trim(); }
+function minutesOf(hhmm) { const m = /^(\d{2}):(\d{2})$/.exec(hhmm || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+function durationText(a, b) {
+  const x = minutesOf(a), y = minutesOf(b);
+  if (x === null || y === null) return "";
+  let d = y - x; if (d <= 0) d += 24 * 60;
+  const h = Math.floor(d / 60), mn = d % 60;
+  return h ? `${h} h${mn ? " " + String(mn).padStart(2, "0") : ""}` : `${mn} min`;
+}
+function initials(name) {
+  const w = String(name || "?").replace(/[^A-Za-zÀ-ÿ0-9 ]/g, " ").trim().split(/\s+/).filter(Boolean);
+  return ((w[0] || "?")[0] + ((w[1] || "")[0] || "")).toUpperCase();
+}
+const AVATAR_COLORS = [["#E8ECFF", "#2D3FA8"], ["#FFF1DB", "#A8640E"], ["#E2F4EA", "#2F7A4F"], ["#FDE7E7", "#A83A3A"], ["#EEE6FA", "#6A3FA8"]];
+function avatarColor(name) { let h = 0; for (const c of String(name || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; }
+function dayLabel(iso) {
+  const d = new Date(iso + "T00:00");
+  return { wd: d.toLocaleDateString("fr-FR", { weekday: "short" }), day: d.getDate(), long: d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) };
+}
+function addDays(iso, n) { const d = new Date(iso + "T00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+const kFCFA = (n) => Number(n || 0).toLocaleString("fr-FR").replace(/[  ,]/g, " ");
+
+function TripCard({ r, from, to, mode, onChoose }) {
+  const [bg, fg] = avatarColor(r.company);
+  const dur = durationText(r.timeHHMM, r.arrTime);
+  const stopTxt = r.stops === null ? "" : r.stops === 0 ? (mode === "vol" ? "Vol direct" : "Direct") : mode === "vol" ? `${r.stops} escale${r.stops > 1 ? "s" : ""}` : `${r.stops}${r.stops >= 3 ? "+" : ""} arrêt${r.stops > 1 ? "s" : ""}`;
+  const few = r.seats !== null && r.seats <= 5;
+  return (
+    <button onClick={onChoose} className="w-full text-left bg-white rounded-2xl p-4 active:scale-[0.99] transition-transform" style={{ color: "#0F1B31" }}>
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: bg, color: fg }}>{initials(r.company)}</div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[15px] font-semibold truncate">{r.company}</div>
+          {r.ratingAvg ? <div className="text-xs" style={{ color: "#6B7690" }}><span style={{ color: "#F5B323" }}>★</span> <b style={{ color: "#0F1B31" }}>{String(r.ratingAvg.toFixed(1)).replace(".", ",")}</b> ({r.ratingCount})</div>
+            : <div className="text-xs" style={{ color: "#6B7690" }}>Nouveau sur Taama Sira</div>}
+        </div>
+        {r.dateIso && <div className="text-[11px] px-2.5 py-1 rounded-full font-medium" style={{ background: "#F1F3F8", color: "#4A5468" }}>{dayLabel(r.dateIso).long}</div>}
+      </div>
+      <div className="flex items-start justify-between mt-4 gap-2">
+        <div className="min-w-0">
+          <div className="text-[22px] font-bold leading-none">{r.timeHHMM || "--:--"}</div>
+          <div className="text-[13px] font-semibold mt-1.5 truncate">{shortCity(r.dep || from)}</div>
+          {r.depStation && <div className="text-[12px] leading-tight" style={{ color: "#6B7690" }}>{r.depStation}</div>}
+        </div>
+        <div className="flex-1 flex flex-col items-center pt-1 min-w-[70px]">
+          <div className="text-[12px]" style={{ color: "#6B7690" }}>{dur || " "}</div>
+          <div className="w-full my-1" style={{ borderTop: "2px solid #E3E7EF" }} />
+          <div className="text-[12px] font-semibold" style={{ color: r.stops === 0 ? "#2D3FA8" : "#6B7690" }}>{stopTxt}</div>
+        </div>
+        <div className="min-w-0 text-right">
+          <div className="text-[22px] font-bold leading-none">{r.arrTime || "--:--"}</div>
+          <div className="text-[13px] font-semibold mt-1.5 truncate">{shortCity(r.dest || to)}</div>
+          {r.arrStation && <div className="text-[12px] leading-tight" style={{ color: "#6B7690" }}>{r.arrStation}</div>}
+        </div>
+      </div>
+      <div className="flex items-center justify-between mt-4 gap-2">
+        {r.seats !== null ? (
+          <span className="text-[12.5px] font-semibold px-3 py-1.5 rounded-full" style={{ background: few ? "#FDE7E7" : "#FFF1DB", color: few ? "#B23A3A" : "#A8640E" }}>
+            {r.seats <= 0 ? "Complet" : few ? `Plus que ${r.seats} place${r.seats > 1 ? "s" : ""}` : `${r.seats} places disponibles`}
+          </span>
+        ) : <span />}
+        <span className="text-right"><span className="text-[20px] font-bold">{kFCFA(r.priceRaw)}</span> <span className="text-[12px] font-semibold" style={{ color: "#6B7690" }}>FCFA</span></span>
+      </div>
+    </button>
+  );
+}
+
 function Tickets({ back, onBook }) {
   const [mode, setMode] = useState("bus");
   const [from, setFrom] = useState("Bamako");
   const [to, setTo] = useState("Sikasso");
   const [date, setDate] = useState(() => isoDay(0));
-  const [returnDate, setReturnDate] = useState(() => isoDay(7));
+  const [returnDate, setReturnDate] = useState("");
   const [tripType, setTripType] = useState("aller");
   const [passengers, setPassengers] = useState(1);
-  const [searched, setSearched] = useState(false);
+  const [step, setStep] = useState("search"); // search | aller | retour
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [sort, setSort] = useState("time");
+  const [onlyMorning, setOnlyMorning] = useState(false);
+  const [onlyDirect, setOnlyDirect] = useState(false);
+  const [outbound, setOutbound] = useState(null);
+  const [day, setDay] = useState(() => isoDay(0));
 
-  const accent = mode === "vol" ? "#1B2A4A" : "#C08A3E";
-  const isRoundTrip = mode === "vol" && tripType === "aller-retour";
+  const isRound = tripType === "aller-retour";
+  const cities = mode === "vol" ? FLIGHT_CITIES : BUS_CITIES;
+  const legFrom = step === "retour" ? to : from;
+  const legTo = step === "retour" ? from : to;
 
-  const doSearch = () => {
-    setSearched(true);
+  const load = () => {
     setLoading(true);
-    fetchListings(mode === "vol" ? "flight" : "ticket")
-      .then(setResults)
-      .catch(() => setResults([]))
-      .finally(() => setLoading(false));
+    return fetchListings(mode === "vol" ? "flight" : "ticket").then(setResults).catch(() => setResults([])).finally(() => setLoading(false));
+  };
+  const doSearch = () => {
+    if (isRound && !returnDate) setReturnDate(addDays(date, 1));
+    setOutbound(null); setDay(date); setStep("aller"); load();
+  };
+  const swap = () => { setFrom(to); setTo(from); };
+  const switchMode = (m) => { setMode(m); setStep("search"); setResults([]); setTo(m === "vol" ? "Dakar (Sénégal)" : "Sikasso"); };
+
+  // Trajets du sens en cours ; une offre sans date part tous les jours
+  const routeTrips = results.filter((r) => sameCity(r.dep, legFrom) && sameCity(r.dest, legTo));
+  const onDay = (r, d) => !r.dateIso || r.dateIso === d;
+  const today = isoDay(0);
+  const stripStart = (() => { const s0 = addDays(day, -2); return s0 < today ? today : s0; })();
+  const strip = Array.from({ length: 7 }, (_, i) => addDays(stripStart, i));
+  const minFor = (d) => { const p = routeTrips.filter((r) => onDay(r, d) && r.priceRaw).map((r) => r.priceRaw); return p.length ? Math.min(...p) : null; };
+  let list = routeTrips.filter((r) => onDay(r, day));
+  if (onlyMorning) list = list.filter((r) => { const m = minutesOf(r.timeHHMM); return m !== null && m < 10 * 60; });
+  if (onlyDirect) list = list.filter((r) => r.stops === 0);
+  list = [...list].sort((a, b) => sort === "price" ? (a.priceRaw || 0) - (b.priceRaw || 0)
+    : sort === "rating" ? (b.ratingAvg || 0) - (a.ratingAvg || 0)
+    : (minutesOf(a.timeHHMM) ?? 9999) - (minutesOf(b.timeHHMM) ?? 9999));
+  const others = results.filter((r) => !routeTrips.includes(r)).slice(0, 6);
+
+  const legItem = (r, legDate) => ({
+    id: r.id, icon: mode === "vol" ? "✈️" : "🚌", title: r.company,
+    subtitle: `${shortCity(r.dep || legFrom)} → ${shortCity(r.dest || legTo)} · ${dayLabel(legDate).long}${r.timeHHMM ? " · " + r.timeHHMM : ""}`,
+    price: formatFCFA(r.priceRaw), priceRaw: r.priceRaw, accent: mode === "vol" ? "#1B2A4A" : "#C08A3E", mode,
+    flightNo: r.flightNo, baggage: r.baggage, from: r.dep || legFrom, to: r.dest || legTo, date: legDate,
+    depart: r.timeHHMM, arrive: r.arrTime, depStation: r.depStation, arrStation: r.arrStation,
+    travelDate: legDate, travelTime: r.timeHHMM,
+  });
+  const choose = (r) => {
+    const legDate = r.dateIso || day;
+    if (step === "aller" && isRound) {
+      setOutbound(legItem(r, legDate));
+      const rd = returnDate && returnDate >= legDate ? returnDate : addDays(legDate, 1);
+      setReturnDate(rd); setDay(rd); setStep("retour");
+      try { window.scrollTo(0, 0); } catch (_) {}
+      return;
+    }
+    const leg = legItem(r, legDate);
+    if (step === "retour" && outbound) {
+      const total = (outbound.priceRaw || 0) + (leg.priceRaw || 0);
+      onBook({
+        ...outbound,
+        subtitle: `Aller-retour · ${outbound.subtitle} / retour ${dayLabel(legDate).long}${leg.travelTime ? " · " + leg.travelTime : ""}`,
+        price: formatFCFA(total), priceRaw: total,
+        returnLeg: leg,
+        extraOptions: { trip: "aller-retour", leg: "aller" },
+      });
+      return;
+    }
+    onBook(leg);
   };
 
-  // Trajets qui correspondent à la recherche (origine / destination), sans tenir compte des accents
-  const norm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)/g, "").toLowerCase().replace(/[^a-z]/g, "");
-  const same = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
-  const matching = results.filter((r) => same(r.dep, from) && same(r.dest, to));
-  const others = results.filter((r) => !matching.includes(r));
+  const Chip = ({ on, onClick, children, dark }) => (
+    <button onClick={onClick} className="shrink-0 px-4 py-2 rounded-full text-[13px] font-semibold"
+      style={{ background: on ? "#0F1B31" : "#FFFFFF", color: on ? "#FFFFFF" : "#0F1B31", border: on || dark ? "none" : "1px solid #E3E7EF" }}>{children}</button>
+  );
 
-  const roundTripPrice = (price) => {
-    const num = parseInt(price.replace(/[^\d]/g, ""), 10);
-    const total = Math.round((num * 1.8) / 1000) * 1000;
-    return total.toLocaleString("fr-FR").replace(/,/g, " ") + " FCFA";
-  };
-
-  const switchMode = (m) => {
-    setMode(m);
-    setSearched(false);
-    setResults([]);
-    setTripType("aller");
-    setTo(m === "vol" ? "Dakar" : "Sikasso");
-  };
-
-  return (
-    <div className="pb-8">
-      <TopBar title="Billets" onBack={back} />
-      <div className="lg:grid lg:grid-cols-[380px_1fr] lg:gap-10 lg:items-start">
-      <div className="lg:sticky lg:top-24">
-
-      <div className="px-5 grid grid-cols-2 gap-2 mb-1">
-        <button onClick={() => switchMode("vol")} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: mode === "vol" ? "#C08A3E" : "#00000015", background: mode === "vol" ? "#C08A3E" : "#fff" }}>
-          <span>✈️</span>
-          <span className="text-xs font-medium" style={{ color: mode === "vol" ? "#fff" : "#1B2A4A" }}>Vol</span>
-        </button>
-        <button onClick={() => switchMode("bus")} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: mode === "bus" ? "#C08A3E" : "#00000015", background: mode === "bus" ? "#C08A3E" : "#fff" }}>
-          <span>🚌</span>
-          <span className="text-xs font-medium" style={{ color: mode === "bus" ? "#fff" : "#1B2A4A" }}>Bus</span>
-        </button>
-      </div>
-
-      <div className="px-5 flex flex-col gap-3 mt-3">
-        <Field emoji="📍" label="Origine">
-          <input value={from} onChange={(e) => setFrom(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-        </Field>
-        <Field emoji="📍" label="Destination">
-          <input
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            list="destinations-bus"
-            className="w-full text-sm outline-none bg-transparent"
-            style={{ color: "#1B2A4A" }}
-          />
-          {mode === "bus" && (
-            <datalist id="destinations-bus">
-              <option value="Kayes" />
-              <option value="Sikasso" />
-              <option value="Ségou" />
-              <option value="Mopti / Sévaré" />
-              <option value="Gao" />
-              <option value="Tombouctou" />
-              <option value="Nioro du Sahel" />
-              <option value="Koutiala" />
-              <option value="Ouagadougou (Burkina Faso)" />
-              <option value="Niamey (Niger)" />
-              <option value="Dakar (Sénégal)" />
-              <option value="Abidjan (Côte d'Ivoire)" />
-            </datalist>
-          )}
-          {mode === "vol" && (
-            <datalist id="destinations-bus">
-              <option value="Dakar (Sénégal)" />
-              <option value="Abidjan (Côte d'Ivoire)" />
-              <option value="Lomé (Togo)" />
-              <option value="Casablanca (Maroc)" />
-              <option value="Nouakchott (Mauritanie)" />
-              <option value="Addis-Abeba (Éthiopie)" />
-              <option value="Tunis (Tunisie)" />
-              <option value="Istanbul (Turquie)" />
-              <option value="Paris (France)" />
-              <option value="Conakry (Guinée)" />
-              <option value="Gao" />
-              <option value="Kayes" />
-              <option value="Mopti" />
-              <option value="Tombouctou" />
-            </datalist>
-          )}
-        </Field>
-        {mode === "vol" && (
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setTripType("aller")} className="rounded-xl py-2 flex items-center justify-center gap-1.5 border"
-              style={{ borderColor: tripType === "aller" ? "#C08A3E" : "#00000015", background: tripType === "aller" ? "#C08A3E" : "#fff" }}>
-              <span className="text-xs font-medium" style={{ color: tripType === "aller" ? "#fff" : "#1B2A4A" }}>Aller simple</span>
-            </button>
-            <button onClick={() => setTripType("aller-retour")} className="rounded-xl py-2 flex items-center justify-center gap-1.5 border"
-              style={{ borderColor: tripType === "aller-retour" ? "#C08A3E" : "#00000015", background: tripType === "aller-retour" ? "#C08A3E" : "#fff" }}>
-              <span className="text-xs font-medium" style={{ color: tripType === "aller-retour" ? "#fff" : "#1B2A4A" }}>Aller-retour</span>
-            </button>
+  // ----- Écran de recherche -----
+  if (step === "search") {
+    return (
+      <div className="pb-10">
+        <TopBar title="Billets" onBack={back} />
+        <div className="px-5 lg:max-w-xl lg:mx-auto">
+          <div className="text-[26px] lg:text-[32px] font-extrabold text-white leading-tight mb-4">Où voulez-vous aller ?</div>
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl mb-3" style={{ background: "#FFFFFF14" }}>
+            {[["bus", "🚌 Bus"], ["vol", "✈️ Avion"]].map(([k, l]) => (
+              <button key={k} onClick={() => switchMode(k)} className="rounded-xl py-2.5 text-sm font-semibold" style={{ background: mode === k ? "#FFFFFF" : "transparent", color: mode === k ? "#0F1B31" : "#FFFFFFcc" }}>{l}</button>
+            ))}
           </div>
-        )}
-        {isRoundTrip ? (
-          <>
-            <Field emoji="📅" label="Départ">
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-            </Field>
-            <Field emoji="📅" label="Retour">
-              <input type="date" value={returnDate} onChange={(e) => setReturnDate(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-            </Field>
-          </>
-        ) : (
-          <div className="flex gap-3">
-            <div className="flex-1 min-w-0">
-              <Field emoji="📅" label="Date">
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
-              </Field>
+          <div className="bg-white rounded-3xl p-4" style={{ color: "#0F1B31" }}>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl mb-3" style={{ background: "#F1F3F8" }}>
+              {[["aller", "Aller simple"], ["aller-retour", "Aller-retour"]].map(([k, l]) => (
+                <button key={k} onClick={() => setTripType(k)} className="rounded-xl py-2.5 text-sm font-semibold"
+                  style={{ background: tripType === k ? "#FFFFFF" : "transparent", color: tripType === k ? "#0F1B31" : "#6B7690", boxShadow: tripType === k ? "0 2px 8px rgba(0,0,0,.08)" : "none" }}>{l}</button>
+              ))}
             </div>
-            <div className="flex-1 min-w-0">
-              <Field emoji="👥" label={mode === "vol" ? "Passagers" : "Places"}>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => setPassengers(Math.max(1, passengers - 1))} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>−</button>
-                  <span className="text-sm" style={{ color: "#1B2A4A" }}>{passengers}</span>
-                  <button onClick={() => setPassengers(passengers + 1)} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>+</button>
-                </div>
-              </Field>
+            <div className="relative rounded-2xl" style={{ border: "1px solid #E3E7EF" }}>
+              <label className="block px-4 pt-3 pb-2.5">
+                <div className="text-[12px]" style={{ color: "#6B7690" }}>Départ</div>
+                <input value={from} onChange={(e) => setFrom(e.target.value)} list="ts-cities" className="w-full outline-none bg-transparent text-[17px] font-bold" />
+              </label>
+              <div style={{ borderTop: "1px solid #E3E7EF" }} />
+              <label className="block px-4 pt-3 pb-2.5">
+                <div className="text-[12px]" style={{ color: "#6B7690" }}>Arrivée</div>
+                <input value={to} onChange={(e) => setTo(e.target.value)} list="ts-cities" className="w-full outline-none bg-transparent text-[17px] font-bold" />
+              </label>
+              <button onClick={swap} aria-label="Inverser départ et arrivée" className="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white flex items-center justify-center text-lg"
+                style={{ border: "1px solid #E3E7EF", boxShadow: "0 4px 12px rgba(0,0,0,.08)", color: "#0F1B31" }}>⇅</button>
+              <datalist id="ts-cities">{cities.map((c) => <option key={c} value={c} />)}</datalist>
             </div>
-          </div>
-        )}
-        {isRoundTrip && (
-          <Field emoji="👥" label="Passagers">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setPassengers(Math.max(1, passengers - 1))} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>−</button>
-              <span className="text-sm" style={{ color: "#1B2A4A" }}>{passengers}</span>
-              <button onClick={() => setPassengers(passengers + 1)} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>+</button>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <label className="block rounded-2xl px-4 pt-3 pb-2.5" style={{ border: "1px solid #E3E7EF" }}>
+                <div className="text-[12px]" style={{ color: "#6B7690" }}>Aller</div>
+                <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className="w-full outline-none bg-transparent text-[15px] font-bold" />
+              </label>
+              <label className="block rounded-2xl px-4 pt-3 pb-2.5" style={{ border: "1px solid #E3E7EF" }} onClick={() => setTripType("aller-retour")}>
+                <div className="text-[12px]" style={{ color: "#6B7690" }}>Retour</div>
+                {isRound ? <input type="date" value={returnDate || addDays(date, 1)} min={date} onChange={(e) => setReturnDate(e.target.value)} className="w-full outline-none bg-transparent text-[15px] font-bold" />
+                  : <div className="text-[15px] font-bold py-0.5" style={{ color: "#A3ABBD" }}>Optionnel</div>}
+              </label>
             </div>
-          </Field>
-        )}
-        <button onClick={doSearch} className="rounded-xl py-3 flex items-center justify-center gap-2 mt-2" style={{ background: accent }}>
-          <span className="text-white text-sm font-medium">🔍 Rechercher</span>
-        </button>
-      </div>
-
-      </div>
-      <div>
-      {!searched && <DesktopEmpty emoji="🎫" text="Choisissez votre trajet et lancez la recherche : les bus et vols disponibles s'affichent ici." />}
-      {searched && (
-        <div className="px-5 mt-6 lg:mt-0 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
-          <div className="text-xs uppercase tracking-wide lg:col-span-2" style={{ color: "#FFFFFF99" }}>
-            {from} → {to} {isRoundTrip && `→ ${from}`} · {matching.length} {mode === "vol" ? "vol" : "trajet"}{matching.length > 1 ? "s" : ""} · {passengers} {passengers > 1 ? "places" : "place"}
-          </div>
-          {loading && <div className="text-xs lg:col-span-2" style={{ color: "#FFFFFF99" }}>Chargement des offres…</div>}
-          {!loading && results.length === 0 && (
-            <div className="text-xs bg-white/10 rounded-xl p-4 lg:col-span-2" style={{ color: "#FFFFFF99" }}>Aucune offre disponible pour le moment sur ce trajet.</div>
-          )}
-          {!loading && results.length > 0 && matching.length === 0 && (
-            <div className="text-xs bg-white/10 rounded-xl p-4 lg:col-span-2" style={{ color: "#FFFFFFcc" }}>
-              Aucun {mode === "vol" ? "vol" : "trajet"} {from} → {to} pour le moment. Voici les autres {mode === "vol" ? "vols" : "trajets"} disponibles :
-            </div>
-          )}
-          {[...matching, ...others].map((r, i) => {
-            const displayPrice = isRoundTrip ? roundTripPrice(r.price) : r.price;
-            return (
-              <React.Fragment key={r.id || i}>
-              {matching.length > 0 && others.length > 0 && i === matching.length && (
-                <div className="text-xs uppercase tracking-wide mt-3 lg:col-span-2" style={{ color: "#FFFFFF99" }}>Autres {mode === "vol" ? "vols" : "trajets"} disponibles</div>
-              )}
-              <div className="bg-white rounded-xl p-4 border border-black/5 flex items-center justify-between">
-                <div>
-                  <div className="text-sm font-medium" style={{ color: "#1B2A4A" }}>{r.company}</div>
-                  <RatingBadge avg={r.ratingAvg} count={r.ratingCount} />
-                  <div className="text-xs text-black/40 mt-0.5">{r.depart || "Horaire à confirmer"}</div>
-                  <div className="text-[11px] mt-0.5" style={{ color: accent }}>{r.detail}{isRoundTrip && " · Aller-retour"}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: accent }}>{displayPrice}</div>
-                  <button
-                    onClick={() => onBook({
-                      id: r.id,
-                      icon: mode === "vol" ? "✈️" : "🚌",
-                      title: r.company,
-                      subtitle: isRoundTrip
-                        ? `${from} → ${to} → ${from} · ${frDay(date)} → ${frDay(returnDate)}`
-                        : `${r.dep || from} → ${r.dest || to} · ${r.depart || frDay(date)}`,
-                      price: displayPrice,
-                      priceRaw: r.priceRaw,
-                      accent,
-                      mode,
-                      flightNo: r.flightNo,
-                      baggage: r.baggage,
-                      from, to, date, depart: r.depart, arrive: r.arrive,
-                      travelDate: isRoundTrip ? date : (r.dateIso || date), travelTime: isRoundTrip ? null : r.timeHHMM,
-                    })}
-                    className="text-xs mt-1"
-                    style={{ color: "#1B2A4A" }}
-                  >
-                    Choisir →
-                  </button>
-                </div>
+            <div className="flex items-center justify-between rounded-2xl px-4 py-3 mt-2" style={{ border: "1px solid #E3E7EF" }}>
+              <div>
+                <div className="text-[12px]" style={{ color: "#6B7690" }}>{mode === "vol" ? "Passagers" : "Nombre de places"}</div>
+                <div className="text-[17px] font-bold">{passengers} {mode === "vol" ? (passengers > 1 ? "passagers" : "passager") : (passengers > 1 ? "places" : "place")}</div>
               </div>
-              </React.Fragment>
+              <div className="flex items-center gap-2">
+                <button onClick={() => setPassengers(Math.max(1, passengers - 1))} aria-label="Moins" className="w-10 h-10 rounded-full text-lg" style={{ border: "1px solid #E3E7EF", color: passengers > 1 ? "#0F1B31" : "#C5CBD8" }}>−</button>
+                <button onClick={() => setPassengers(Math.min(9, passengers + 1))} aria-label="Plus" className="w-10 h-10 rounded-full text-lg text-white" style={{ background: "#0F1B31" }}>+</button>
+              </div>
+            </div>
+            <button onClick={doSearch} className="ts-cta w-full py-4 mt-3 text-base">{mode === "vol" ? "Rechercher un vol" : "Rechercher un départ"}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ----- Résultats (aller, puis retour pour un aller-retour) -----
+  return (
+    <div className="pb-10">
+      <div className="px-5 pt-6 pb-4 lg:pt-10">
+        <div className="flex items-center gap-3">
+          <button onClick={() => (step === "retour" ? (setStep("aller"), setDay(outbound ? outbound.date : date)) : setStep("search"))} aria-label="Retour"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-lg shrink-0" style={{ color: "#fff", background: "#FFFFFF1f" }}>←</button>
+          <div className="min-w-0">
+            <div className="text-[20px] lg:text-[26px] font-extrabold text-white truncate">{shortCity(legFrom)} → {shortCity(legTo)}</div>
+            <div className="text-[13px]" style={{ color: "#FFFFFFb3" }}>
+              {passengers} {passengers > 1 ? "places" : "place"} · {isRound ? (step === "retour" ? "Retour (2/2)" : "Aller (1/2)") : "Aller simple"}
+            </div>
+          </div>
+        </div>
+        {step === "retour" && outbound && (
+          <div className="mt-3 rounded-2xl px-4 py-2.5 text-[13px] flex items-center gap-2" style={{ background: "#FFFFFF14", color: "#FFFFFFdd" }}>
+            <span>✓</span><span className="truncate">Aller choisi : <b className="text-white">{outbound.title}</b> · {outbound.subtitle.split(" · ").slice(1).join(" · ")}</span>
+          </div>
+        )}
+        <div className="flex gap-2 mt-4 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+          {strip.map((d) => {
+            const l = dayLabel(d), on = d === day, mp = minFor(d);
+            return (
+              <button key={d} onClick={() => setDay(d)} className="shrink-0 rounded-2xl px-3 py-2.5 text-center min-w-[78px]"
+                style={{ background: on ? "#FFFFFF" : "#FFFFFF14", color: on ? "#0F1B31" : "#FFFFFF" }}>
+                <div className="text-[12px]" style={{ opacity: .75 }}>{l.wd}</div>
+                <div className="text-[19px] font-bold leading-tight">{l.day}</div>
+                <div className="text-[11px] font-medium" style={{ color: on ? "#A8640E" : "#FFFFFFb3" }}>{mp ? "dès " + kFCFA(mp) : "—"}</div>
+              </button>
             );
           })}
         </div>
-      )}
       </div>
+      <div className="px-5">
+        <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+          <Chip on={sort === "time"} onClick={() => setSort("time")}>Heure</Chip>
+          <Chip on={sort === "price"} onClick={() => setSort("price")}>Prix bas</Chip>
+          <Chip on={sort === "rating"} onClick={() => setSort("rating")}>Mieux notées</Chip>
+          <Chip on={onlyMorning} onClick={() => setOnlyMorning(!onlyMorning)}>Avant 10 h</Chip>
+          <Chip on={onlyDirect} onClick={() => setOnlyDirect(!onlyDirect)}>{mode === "vol" ? "Vol direct" : "Direct"}</Chip>
+        </div>
+        <div className="text-[13px] mt-3 mb-3" style={{ color: "#FFFFFFb3" }}>
+          {loading ? "Recherche des départs…" : `${list.length} départ${list.length > 1 ? "s" : ""} · prix par place`}
+        </div>
+        <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
+          {!loading && list.map((r) => <TripCard key={r.id} r={r} from={legFrom} to={legTo} mode={mode} onChoose={() => choose(r)} />)}
+        </div>
+        {!loading && list.length === 0 && (
+          <div className="rounded-2xl p-4 text-[13px]" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>
+            {routeTrips.length ? "Aucun départ ce jour-là. Choisissez une autre date ci-dessus." : `Aucun ${mode === "vol" ? "vol" : "départ"} ${shortCity(legFrom)} → ${shortCity(legTo)} pour le moment.`}
+          </div>
+        )}
+        {!loading && step === "aller" && others.length > 0 && routeTrips.length === 0 && (
+          <>
+            <div className="text-[13px] font-semibold mt-6 mb-3 text-white">Autres trajets disponibles</div>
+            <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
+              {others.map((r) => <TripCard key={r.id} r={r} from={r.dep} to={r.dest} mode={mode} onChoose={() => { setFrom(r.dep); setTo(r.dest); onBook(legItem(r, r.dateIso || day)); }} />)}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -1652,7 +1715,7 @@ function Gallery({ photos, name, zone, color }) {
         <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(27,42,74,0) 45%, rgba(27,42,74,0.75) 100%)" }} />
         <div style={{ ...pill, top: 12, right: 12 }}>{idx + 1} / {photos.length}</div>
         <div style={{ position: "absolute", left: 16, right: 16, bottom: 12, pointerEvents: "none" }}>
-          <div className="text-white text-lg" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{name}</div>
+          <div className="text-white text-lg" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>{name}</div>
           <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.8)" }}>{zone}</div>
         </div>
       </div>
@@ -1696,7 +1759,7 @@ function ItemDetail({ item, back, onBook }) {
         ) : (
         <Photo src={item.photo} fallbackColor={item.accent} className="rounded-2xl h-48 lg:h-80">
           <div className="h-full flex flex-col justify-end p-4">
-            <div className="text-white text-lg" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{item.name}</div>
+            <div className="text-white text-lg" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>{item.name}</div>
             <div className="text-white/80 text-xs mt-0.5">{item.zone}</div>
           </div>
         </Photo>
@@ -1792,8 +1855,7 @@ function ItemDetail({ item, back, onBook }) {
             agency: item.agency,
             date: item.date,
           })}
-          className="w-full rounded-xl py-3"
-          style={{ background: item.accent }}
+          className="ts-cta w-full py-3.5"
         >
           <span className="text-white text-sm font-medium">Réserver · {item.price}</span>
         </button>
@@ -1833,18 +1895,12 @@ function Hotels({ back, onBook, onViewDetail }) {
       <div className="lg:grid lg:grid-cols-[380px_1fr] lg:gap-10 lg:items-start">
       <div className="lg:sticky lg:top-24">
 
-      <div className="px-5 grid grid-cols-2 gap-2 mb-1">
-        <button onClick={() => { setMode("hotel"); setSearched(false); setResults([]); }} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: mode === "hotel" ? "#C08A3E" : "#00000015", background: mode === "hotel" ? "#C08A3E" : "#fff" }}>
-          <span>🏨</span>
-          <span className="text-xs font-medium" style={{ color: mode === "hotel" ? "#fff" : "#3D6B4F" }}>Hôtel</span>
-        </button>
-        <button onClick={() => { setMode("apartment"); setSearched(false); setResults([]); }} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: mode === "apartment" ? "#C08A3E" : "#00000015", background: mode === "apartment" ? "#C08A3E" : "#fff" }}>
-          <span>🔑</span>
-          <span className="text-xs font-medium" style={{ color: mode === "apartment" ? "#fff" : "#3D6B4F" }}>Appart. meublé</span>
-        </button>
-      </div>
+      <div className="px-5"><div className="grid grid-cols-2 gap-1 p-1 rounded-2xl mb-1" style={{ background: "#FFFFFF14" }}>
+        <button onClick={() => { setMode("hotel"); setSearched(false); setResults([]); }} className="rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2"
+          style={{ background: mode === "hotel" ? "#FFFFFF" : "transparent", color: mode === "hotel" ? "#0F1B31" : "#FFFFFFcc" }}><span>🏨</span>Hôtel</button>
+        <button onClick={() => { setMode("apartment"); setSearched(false); setResults([]); }} className="rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2"
+          style={{ background: mode === "apartment" ? "#FFFFFF" : "transparent", color: mode === "apartment" ? "#0F1B31" : "#FFFFFFcc" }}><span>🔑</span>Appart. meublé</button>
+      </div></div>
 
       <div className="px-5 mt-3">
         <div className="grid grid-cols-2 p-1 rounded-xl" style={{ background: "#FFFFFF14" }}>
@@ -1889,8 +1945,8 @@ function Hotels({ back, onBook, onViewDetail }) {
             <button onClick={() => setGuests(guests + 1)} className="w-6 h-6 rounded-full bg-black/5 text-sm" style={{ color: "#1B2A4A" }}>+</button>
           </div>
         </Field>
-        <button onClick={doSearch} className="rounded-xl py-3 flex items-center justify-center gap-2 mt-2" style={{ background: accent }}>
-          <span className="text-white text-sm font-medium">🔍 Rechercher</span>
+        <button onClick={doSearch} className="ts-cta py-4 flex items-center justify-center gap-2 mt-2">
+          <span className="text-base">Rechercher</span>
         </button>
       </div>
       </div>
@@ -1986,18 +2042,12 @@ function Vehicles({ back, onBook, onViewDetail }) {
       <div className="lg:grid lg:grid-cols-[380px_1fr] lg:gap-10 lg:items-start">
       <div className="lg:sticky lg:top-24">
 
-      <div className="px-5 grid grid-cols-2 gap-2 mb-1">
-        <button onClick={() => setDriver("sans")} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: driver === "sans" ? "#C08A3E" : "#00000015", background: driver === "sans" ? "#C08A3E" : "#fff" }}>
-          <span>🚗</span>
-          <span className="text-xs font-medium" style={{ color: driver === "sans" ? "#fff" : "#1B2A4A" }}>Sans chauffeur</span>
-        </button>
-        <button onClick={() => setDriver("avec")} className="rounded-xl py-2.5 flex items-center justify-center gap-2 border"
-          style={{ borderColor: driver === "avec" ? "#C08A3E" : "#00000015", background: driver === "avec" ? "#C08A3E" : "#fff" }}>
-          <span>🧑‍✈️</span>
-          <span className="text-xs font-medium" style={{ color: driver === "avec" ? "#fff" : "#1B2A4A" }}>Avec chauffeur</span>
-        </button>
-      </div>
+      <div className="px-5"><div className="grid grid-cols-2 gap-1 p-1 rounded-2xl mb-1" style={{ background: "#FFFFFF14" }}>
+        <button onClick={() => { setDriver("sans"); }} className="rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2"
+          style={{ background: driver === "sans" ? "#FFFFFF" : "transparent", color: driver === "sans" ? "#0F1B31" : "#FFFFFFcc" }}><span>🚗</span>Sans chauffeur</button>
+        <button onClick={() => { setDriver("avec"); }} className="rounded-xl py-2.5 text-sm font-semibold flex items-center justify-center gap-2"
+          style={{ background: driver === "avec" ? "#FFFFFF" : "transparent", color: driver === "avec" ? "#0F1B31" : "#FFFFFFcc" }}><span>🧑‍✈️</span>Avec chauffeur</button>
+      </div></div>
 
       <div className="px-5 flex flex-col gap-3 mt-3">
         <Field emoji="📍" label="Ville de prise en charge">
@@ -2009,8 +2059,8 @@ function Vehicles({ back, onBook, onViewDetail }) {
         <Field emoji="📅" label="Restitution">
           <input type="date" value={dropoff} onChange={(e) => setDropoff(e.target.value)} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
         </Field>
-        <button onClick={doSearch} className="rounded-xl py-3 flex items-center justify-center gap-2 mt-2" style={{ background: "#1B2A4A" }}>
-          <span className="text-white text-sm font-medium">🔍 Rechercher</span>
+        <button onClick={doSearch} className="ts-cta py-4 flex items-center justify-center gap-2 mt-2">
+          <span className="text-base">Rechercher</span>
         </button>
       </div>
       </div>
@@ -2089,7 +2139,7 @@ function Insurance({ back, onBook }) {
         <Field emoji="🔢" label="Immatriculation">
           <input value={plate} onChange={(e) => setPlate(e.target.value)} placeholder="Ex : AB-1234-CD" className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} />
         </Field>
-        <button onClick={search} disabled={loading} className="rounded-xl py-3 flex items-center justify-center gap-2 mt-2" style={{ background: "#A63D2F", opacity: loading ? 0.7 : 1 }}>
+        <button onClick={search} disabled={loading} className="ts-cta py-4 flex items-center justify-center gap-2 mt-2" style={{ opacity: loading ? 0.7 : 1 }}>
           <span className="text-white text-sm font-medium">{loading ? "Recherche…" : "🛡️ Voir les offres des assureurs"}</span>
         </button>
       </div>
@@ -2553,8 +2603,8 @@ function VehicleContract({ item, back, onNext }) {
         <button
           onClick={() => accepted && onNext()}
           disabled={!accepted}
-          className="w-full rounded-xl py-3 mt-6"
-          style={{ background: item.accent, opacity: accepted ? 1 : 0.5 }}
+          className="ts-cta w-full py-3.5 mt-6"
+          style={{ opacity: accepted ? 1 : 0.5 }}
         >
           <span className="text-white text-sm font-medium">Continuer</span>
         </button>
@@ -2584,8 +2634,8 @@ function BusPassengerForm({ item, back, onNext }) {
         <button
           onClick={() => canNext && onNext(p)}
           disabled={!canNext}
-          className="w-full rounded-xl py-3 mt-6"
-          style={{ background: item.accent, opacity: canNext ? 1 : 0.5 }}
+          className="ts-cta w-full py-3.5 mt-6"
+          style={{ opacity: canNext ? 1 : 0.5 }}
         >
           <span className="text-white text-sm font-medium">Continuer</span>
         </button>
@@ -2637,8 +2687,8 @@ function PassengerForm({ item, back, onNext }) {
         <button
           onClick={() => canNext && onNext(p)}
           disabled={!canNext}
-          className="w-full rounded-xl py-3 mt-6"
-          style={{ background: item.accent, opacity: canNext ? 1 : 0.5 }}
+          className="ts-cta w-full py-3.5 mt-6"
+          style={{ opacity: canNext ? 1 : 0.5 }}
         >
           <span className="text-white text-sm font-medium">Continuer</span>
         </button>
@@ -2669,8 +2719,8 @@ function ContactForm({ item, back, onNext }) {
         <button
           onClick={() => canNext && onNext(c)}
           disabled={!canNext}
-          className="w-full rounded-xl py-3 mt-6"
-          style={{ background: item.accent, opacity: canNext ? 1 : 0.5 }}
+          className="ts-cta w-full py-3.5 mt-6"
+          style={{ opacity: canNext ? 1 : 0.5 }}
         >
           <span className="text-white text-sm font-medium">Continuer</span>
         </button>
@@ -2798,8 +2848,7 @@ function TripRecap({ item, passenger, contact, options, back, onNext }) {
 
         <button
           onClick={() => onNext(total)}
-          className="w-full rounded-xl py-3"
-          style={{ background: item.accent }}
+          className="ts-cta w-full py-3.5"
         >
           <span className="text-white text-sm font-medium">Procéder au paiement</span>
         </button>
@@ -2852,7 +2901,7 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
           <div className="absolute inset-0 opacity-30" style={{ backgroundImage: MOTIF("#F7F3EA") }} />
           <div className="relative">
             <div className="text-2xl mb-2">{item.icon}</div>
-            <div className="text-white text-lg" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>{item.title}</div>
+            <div className="text-white text-lg" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>{item.title}</div>
             <div className="text-white/80 text-xs mt-1">{item.subtitle}</div>
             <div className="text-white text-xl mt-3" style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{item.price}</div>
           </div>
@@ -2941,8 +2990,8 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
         <button
           onClick={handlePay}
           disabled={paying}
-          className="w-full rounded-xl py-3 flex items-center justify-center gap-2"
-          style={{ background: item.accent, opacity: paying ? 0.7 : 1 }}
+          className="ts-cta w-full py-4 flex items-center justify-center gap-2"
+          style={{ opacity: paying ? 0.7 : 1 }}
         >
           <span className="text-white text-sm font-medium">
             {paying ? "Traitement en cours…" : `Payer ${totalLabel}`}
@@ -2956,7 +3005,7 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
             <div className="w-20 h-20 rounded-full flex items-center justify-center pay-pulse" style={{ background: current.color || (method === "orange" ? "#C25400" : "#0057A0") }}>
               <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg>
             </div>
-            <div className="text-xl text-white" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600 }}>Confirmez sur votre téléphone</div>
+            <div className="text-xl text-white" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Confirmez sur votre téléphone</div>
             <div className="text-sm leading-relaxed" style={{ color: "#C9D1E0" }}>
               Une demande de paiement {current.label} de {totalLabel} a été envoyée{payWith === "autre" && phone ? " au " + phone : (user && user.phone ? " au " + user.phone : "")}. Validez-la avec votre code secret.
             </div>
@@ -3044,7 +3093,7 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
     return (
       <div className="pb-8 px-5 pt-10 flex flex-col items-center text-center">
         <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl mb-4" style={{ background: "#C08A3E22" }}>⏳</div>
-        <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>Paiement reçu</div>
+        <div className="text-xl" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Paiement reçu</div>
         <p className="text-sm mt-2" style={{ color: "#FFFFFFb3" }}>
           Votre demande a été envoyée {partnerName ? <>à <b style={{ color: "#E8CD7A" }}>{partnerName}</b></> : "au partenaire"}.
           {isTaxi ? " Le chauffeur doit confirmer la course." : " Il doit maintenant la valider."}
@@ -3077,12 +3126,77 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
           </p>
         </div>
         <NotifyButton />
-        <button onClick={openBookings} className="w-full rounded-xl py-3 mt-6" style={{ background: "#C08A3E" }}>
+        <button onClick={openBookings} className="ts-cta w-full py-3.5 mt-6">
           <span className="text-white text-sm font-medium">Suivre ma réservation</span>
         </button>
         <button onClick={goHome} className="w-full rounded-xl py-3 mt-2" style={{ background: "#1B2A4A" }}>
           <span className="text-white text-sm font-medium">Retour à l'accueil</span>
         </button>
+      </div>
+    );
+  }
+
+  // Billet de bus ou d'avion : présentation « billet » avec QR code et code à saisir
+  if ((isBus || isFlight) && reference) {
+    const [abg, afg] = avatarColor(item.title);
+    const parts = String(item.subtitle || "").split(" · ");
+    const route = item.from && item.to ? `${shortCity(item.from)} → ${shortCity(item.to)}` : (/→/.test(parts[0] || "") ? parts[0] : item.title);
+    const dateTxt = item.travelDateIso && /^\d{4}-\d{2}-\d{2}$/.test(item.travelDateIso)
+      ? new Date(item.travelDateIso + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : (item.date || parts[1] || "—");
+    const who = passenger ? `${passenger.prenoms || ""} ${passenger.nom || ""}`.trim() : "";
+    const Cell = ({ k, v }) => (<div className="min-w-0"><div className="text-[12px]" style={{ color: "#6B7690" }}>{k}</div><div className="text-[15px] font-bold truncate">{v || "—"}</div></div>);
+    const notch = { position: "absolute", top: -11, width: 22, height: 22, borderRadius: 999, background: "#13213A" };
+    return (
+      <div className="pb-10 px-5 pt-6 lg:max-w-lg lg:mx-auto">
+        <div className="flex items-center gap-3 mb-4">
+          <button onClick={goHome} aria-label="Retour" className="w-10 h-10 rounded-full flex items-center justify-center text-lg" style={{ color: "#fff", background: "#FFFFFF1f" }}>←</button>
+          <div className="text-[22px] font-extrabold text-white flex-1">{isFlight ? "Mon billet d'avion" : "Mon billet"}</div>
+          <button onClick={handleWhatsApp} aria-label="Partager" className="w-10 h-10 rounded-full flex items-center justify-center" style={{ color: "#fff", background: "#FFFFFF1f" }}>⇪</button>
+        </div>
+        <div className="bg-white rounded-3xl overflow-hidden" style={{ color: "#0F1B31" }}>
+          <div className="p-5">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: abg, color: afg }}>{initials(item.title)}</div>
+              <div className="text-[16px] font-bold flex-1 truncate">{item.title}</div>
+              {item.isReturn && <span className="text-[12px] font-bold px-3 py-1 rounded-full" style={{ background: "#0F1B31", color: "#F5B323" }}>Retour</span>}
+            </div>
+            <div className="text-[24px] font-extrabold mt-4 leading-tight">{route}</div>
+            <div className="grid grid-cols-3 gap-x-3 gap-y-4 mt-4">
+              <Cell k="Date" v={dateTxt} />
+              <Cell k="Départ" v={item.depart} />
+              <Cell k="Arrivée" v={item.arrive} />
+              <div className="col-span-2 min-w-0"><Cell k={isFlight ? "Passager" : "Passager"} v={who} /></div>
+              {isFlight && item.flightNo ? <Cell k="Vol" v={item.flightNo} /> : <Cell k="Payé" v={amount} />}
+            </div>
+            {item.depStation && (
+              <div className="mt-4"><Cell k={isFlight ? "Aéroport de départ" : "Gare de départ"} v={item.depStation + (item.from ? ", " + shortCity(item.from) : "")} /></div>
+            )}
+          </div>
+          <div className="relative mx-5" style={{ borderTop: "2px dashed #E3E7EF" }}>
+            <span style={{ ...notch, left: -31 }} /><span style={{ ...notch, right: -31 }} />
+          </div>
+          <div className="p-5 flex flex-col items-center">
+            <QrCode text={reference} size={190} />
+            <div className="w-full flex items-center gap-2 mt-4" style={{ color: "#6B7690" }}>
+              <div className="flex-1" style={{ borderTop: "1px solid #EEF0F5" }} />
+              <span className="text-[12px]">ou code à saisir</span>
+              <div className="flex-1" style={{ borderTop: "1px solid #EEF0F5" }} />
+            </div>
+            <div className="mt-2 text-[22px] font-bold select-all text-center" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.06em", wordBreak: "break-all" }}>{reference}</div>
+            <div className="w-full rounded-2xl p-4 mt-4" style={{ background: "#FFF4DD" }}>
+              <div className="text-[14px] font-bold" style={{ color: "#8A4B00" }}>À savoir avant le départ</div>
+              <div className="text-[13px] mt-1 leading-snug" style={{ color: "#8A4B00" }}>
+                Présentez-vous {isFlight ? "à l'aéroport au moins 2 h" : "en gare 30 min"} avant le départ. Montrez ce QR code, ou donnez le code ci-dessus au contrôleur.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="w-full grid grid-cols-3 gap-2 mt-4">
+          <button onClick={handleDownload} className="rounded-2xl py-3 text-[13px] font-semibold" style={{ background: "#FFFFFF14", color: "#fff" }}>📄 Télécharger</button>
+          <button onClick={handleWhatsApp} className="rounded-2xl py-3 text-[13px] font-semibold" style={{ background: "#FFFFFF14", color: "#fff" }}>💬 WhatsApp</button>
+          <button onClick={handleEmail} className="rounded-2xl py-3 text-[13px] font-semibold" style={{ background: "#FFFFFF14", color: "#fff" }}>✉️ E-mail</button>
+        </div>
+        <button onClick={goHome} className="ts-cta w-full py-4 mt-4 text-base">{backLabel || "Retour à l'accueil"}</button>
       </div>
     );
   }
@@ -3095,7 +3209,7 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
       >
         {isTaxi ? "🚕" : "✓"}
       </div>
-      <div className="text-xl" style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: "#FFFFFF" }}>
+      <div className="text-xl" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>
         {isTaxi ? "Votre chauffeur arrive !" : "Réservation validée !"}
       </div>
       <p className="text-sm mt-2" style={{ color: "#FFFFFFb3" }}>
@@ -3265,44 +3379,51 @@ function BookingRow({ b, onReceipt, onReview, onRefund }) {
   const dueText = b.refundDueAt ? new Date(b.refundDueAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const st = STATUS_STYLE[b.status] || STATUS_STYLE["Confirmé"];
   const canOpen = b.status === "Confirmé" && onReceipt;
+  const done = bookingIsDone(b);
+  // Titre : le trajet pour un billet (« Bamako → Sikasso »), sinon le nom de l'offre
+  const parts = String(b.subtitle || "").split(" · ");
+  const isRoute = /→/.test(parts[0] || "");
+  const head = isRoute ? parts[0] : b.title;
+  const sub = isRoute ? b.title : (parts[0] || "");
+  const hasDate = b.travelDate && /^\d{4}-\d{2}-\d{2}$/.test(b.travelDate);
+  const when = hasDate ? new Date(b.travelDate + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + (b.travelTime ? " · " + b.travelTime : "") : (parts.slice(1).join(" · "));
+  const [bg, fg] = avatarColor(b.title);
+  const pill = done ? { bg: "#E8ECFF", color: "#2D3FA8", text: "Voyage terminé" }
+    : b.status === "Confirmé" ? { bg: "#E2F4EA", color: "#2F7A4F", text: b.paymentStatus === "payé" ? "Payé" : "Confirmé" }
+    : { bg: st.bg, color: st.color, text: (st.mark ? st.mark + " " : "") + (st.label || b.status) };
   return (
-    <div
-      onClick={canOpen ? () => onReceipt(b) : undefined}
-      className="bg-white rounded-xl p-4 border border-black/5 flex items-center gap-3"
-      style={{ cursor: canOpen ? "pointer" : "default" }}
-    >
-      <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ background: b.accent + "1a" }}>{b.icon}</div>
-      <div className="flex-1">
-        <div className="text-sm font-medium" style={{ color: "#1B2A4A" }}>{b.title}</div>
-        <div className="text-xs text-black/40">{b.subtitle}</div>
-        {b.travelDate && /^\d{4}-\d{2}-\d{2}$/.test(b.travelDate) && b.status !== "Rejeté" && b.status !== "Annulé" && (
-          <div className="text-[11px] mt-1 font-medium" style={{ color: "#1B2A4A" }}>
-            🕒 Départ : {new Date(b.travelDate + "T00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}{b.travelTime ? " à " + b.travelTime : ""}
-          </div>
-        )}
-        {b.rescheduled && <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
-        {b.refundRequestedAt && (b.paymentStatus === "remboursé"
-          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#3D6B4F" }}>↩︎ Remboursé sur votre Mobile Money ✓</div>
-          : b.refundStatus === "refusé"
-          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#A63D2F" }}>↩︎ Remboursement refusé par la compagnie{b.refundRefuseReason ? " : " + b.refundRefuseReason : ""} — votre billet reste valable</div>
-          : b.refundStatus === "approuvé" && dueText
-          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Remboursement accepté — au plus tard {dueText}</div>
-          : <div className="text-[11px] mt-0.5 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Demande envoyée — en attente de l'accord de la compagnie</div>)}
-        {canRefund && (
-          <button onClick={(e) => { e.stopPropagation(); onRefund(b); }} className="text-[11px] mt-1.5 font-semibold underline" style={{ color: "#A63D2F" }}>
-            Demander un remboursement
-          </button>
-        )}
+    <div onClick={canOpen ? () => onReceipt(b) : undefined} className="bg-white rounded-2xl p-4" style={{ cursor: canOpen ? "pointer" : "default", color: "#0F1B31" }}>
+      <div className="flex items-center gap-3">
+        <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: bg, color: fg }}>{isRoute ? initials(b.title) : b.icon}</div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[16px] font-bold leading-tight">{head}</div>
+          <div className="text-[13px] mt-0.5" style={{ color: "#6B7690" }}>{when}{b.options && b.options.leg === "retour" ? " · retour" : ""}</div>
+        </div>
       </div>
-      <div className="flex flex-col items-end gap-1">
-        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full" style={{ background: st.bg, color: st.color }}>
-          {st.mark} {st.label || b.status}
-        </span>
-        {canOpen && <span className="text-[11px] font-medium" style={{ color: "#C08A3E" }}>📄 Voir le reçu</span>}
-        {onReview && b.status === "Confirmé" && !b.myRating && (
-          <button onClick={(e) => { e.stopPropagation(); onReview(b); }} className="text-[11px] font-semibold px-2.5 py-1 rounded-full" style={{ background: "#C08A3E", color: "#FFFFFF" }}>★ Donner mon avis</button>
-        )}
-        {b.myRating ? <span className="text-[11px]" style={{ color: "#8A93A6" }}>Votre note : {b.myRating}/5</span> : null}
+      <div className="flex items-center justify-between gap-2 mt-3">
+        <div className="text-[13px] truncate" style={{ color: "#4A5468" }}>{sub}</div>
+        <span className="text-[12px] font-semibold px-3 py-1 rounded-full shrink-0" style={{ background: pill.bg, color: pill.color }}>{pill.text}</span>
+      </div>
+      {b.rescheduled && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
+      {b.refundRequestedAt && (b.paymentStatus === "remboursé"
+        ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#3D6B4F" }}>↩︎ Remboursé sur votre Mobile Money ✓</div>
+        : b.refundStatus === "refusé"
+        ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#A63D2F" }}>↩︎ Remboursement refusé par la compagnie{b.refundRefuseReason ? " : " + b.refundRefuseReason : ""} — votre billet reste valable</div>
+        : b.refundStatus === "approuvé" && dueText
+        ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Remboursement accepté — au plus tard {dueText}</div>
+        : <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>↩︎ Demande envoyée — en attente de l'accord de la compagnie</div>)}
+      <div className="flex items-center justify-between gap-2 mt-3 pt-3" style={{ borderTop: "1px solid #EEF0F5" }}>
+        <span className="text-[16px] font-bold">{kFCFA(b.price)} FCFA</span>
+        <div className="flex items-center gap-3">
+          {canRefund && (
+            <button onClick={(e) => { e.stopPropagation(); onRefund(b); }} className="text-[12px] font-semibold" style={{ color: "#A63D2F" }}>Rembourser</button>
+          )}
+          {onReview && b.status === "Confirmé" && !b.myRating && (
+            <button onClick={(e) => { e.stopPropagation(); onReview(b); }} className="text-[12px] font-semibold px-3 py-1.5 rounded-full" style={{ background: "#F5B323", color: "#0F1B31" }}>★ Donner mon avis</button>
+          )}
+          {b.myRating ? <span className="text-[12px]" style={{ color: "#8A93A6" }}>Votre note : {b.myRating}/5</span> : null}
+          {canOpen && <span className="text-[14px] font-bold" style={{ color: "#2D3FA8" }}>▦ Voir le billet</span>}
+        </div>
       </div>
     </div>
   );
@@ -3310,39 +3431,33 @@ function BookingRow({ b, onReceipt, onReview, onRefund }) {
 
 function MyBookings({ back, bookings, onReceipt, onReview, onRefund }) {
   const [filter, setFilter] = useState("À venir");
-  const tabs = ["À venir", "Terminées", "Annulées"];
-  const filtered = bookings.filter((b) => {
-    if (filter === "À venir") return b.status === "En attente" || (b.status === "Confirmé" && !bookingIsDone(b));
-    if (filter === "Annulées") return b.status === "Annulé" || b.status === "Rejeté";
-    return bookingIsDone(b); // "Terminées" : voyage passé ou billet scanné à l'embarquement
-  });
-
+  const groups = {
+    "À venir": bookings.filter((b) => b.status === "En attente" || (b.status === "Confirmé" && !bookingIsDone(b))),
+    "Passés": bookings.filter((b) => bookingIsDone(b)), // voyage passé ou billet scanné à l'embarquement
+    "Annulés": bookings.filter((b) => b.status === "Annulé" || b.status === "Rejeté"),
+  };
+  const filtered = groups[filter];
   return (
     <div className="pb-8">
       <TopBar title="Mes réservations" onBack={back} />
-      <div className="px-5 flex gap-2 overflow-x-auto pb-1">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            onClick={() => setFilter(t)}
-            className="text-xs font-medium px-3 py-1.5 rounded-full border whitespace-nowrap"
-            style={{
-              borderColor: filter === t ? "#C08A3E" : "#00000015",
-              background: filter === t ? "#C08A3E" : "#fff",
-              color: filter === t ? "#fff" : "#1B2A4A",
-            }}
-          >
-            {t}
-          </button>
-        ))}
+      <div className="px-5 -mt-2 mb-3 text-[13px]" style={{ color: "#FFFFFFb3" }}>Disponibles même en changeant de téléphone</div>
+      <div className="px-5">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl lg:max-w-md" style={{ background: "#FFFFFF14" }}>
+          {Object.keys(groups).map((t) => (
+            <button key={t} onClick={() => setFilter(t)} className="rounded-xl py-2.5 text-[13px] font-semibold"
+              style={{ background: filter === t ? "#FFFFFF" : "transparent", color: filter === t ? "#0F1B31" : "#FFFFFFcc" }}>
+              {t}{t === "À venir" && groups[t].length ? " · " + groups[t].length : ""}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="px-5 mt-4 flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
+      <div className="px-5 mt-4 flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
         {filtered.length === 0 ? (
           <div className="text-sm text-center py-10 lg:col-span-2" style={{ color: "#FFFFFF99" }}>
             Aucune réservation dans cette catégorie.
           </div>
         ) : (
-          filtered.map((b, i) => <BookingRow key={b.reference || i} b={b} onReceipt={onReceipt} onReview={filter === "Terminées" ? onReview : null} onRefund={filter === "À venir" ? onRefund : null} />)
+          filtered.map((b, i) => <BookingRow key={b.reference || i} b={b} onReceipt={onReceipt} onReview={filter === "Passés" ? onReview : null} onRefund={filter === "À venir" ? onRefund : null} />)
         )}
       </div>
     </div>
@@ -3457,6 +3572,7 @@ function TaamaApp() {
           activationFee: Number((b.options && b.options.activation_fee_fcfa) || 0),
           refundRefuseReason: (b.options && b.options.refund_refuse_reason) || null,
           myRating: b.my_rating,
+          options: b.options || {},
         }))
       );
       // Prévenir le client quand le partenaire valide (ou refuse) une réservation
@@ -3597,6 +3713,29 @@ function TaamaApp() {
       }),
     });
 
+    // Aller-retour : on réserve aussi le trajet retour (2e réservation reliée à la 1re)
+    if (checkoutItem.returnLeg && checkoutItem.returnLeg.id) {
+      const rl = checkoutItem.returnLeg;
+      try {
+        await apiCall("/bookings", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token },
+          body: JSON.stringify({
+            listing_id: rl.id,
+            payment_method: method,
+            payer_phone: payerPhone || null,
+            passenger_name: passengerInfo ? `${passengerInfo.prenoms} ${passengerInfo.nom}` : null,
+            passenger_document: (passengerInfo && passengerInfo.docType) ? `${passengerInfo.docType} · ${passengerInfo.docNumero}` : null,
+            contact_phone: contactInfo ? contactInfo.telephone : null,
+            contact_email: contactInfo ? contactInfo.email : null,
+            options: { ...(tripOptionsState || {}), trip: "aller-retour", leg: "retour", outbound_reference: booking.reference, travel_date: rl.travelDate || null, travel_time: rl.travelTime || null },
+          }),
+        });
+      } catch (e) {
+        alert("L'aller est réservé (" + booking.reference + "), mais le retour n'a pas pu être réservé : " + (e.message || "réessayez depuis Billets."));
+      }
+    }
+
     // Journal local pour l'interface : le montant définitif de la commission doit être recalculé côté serveur.
     try {
       const journal = JSON.parse(localStorage.getItem("taama_commission_journal") || "[]");
@@ -3647,7 +3786,8 @@ function TaamaApp() {
         title: b.title, subtitle: b.subtitle, icon: b.icon, accent: b.accent || "#C08A3E",
         price: Number(b.price || 0).toLocaleString("fr-FR") + " FCFA",
         city: m.city, zone: m.address || m.zone,
-        from: m.departure || m.from, to: m.destination || m.to, date: (() => { const d = b.travelDate || m.date; return /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? new Date(d + "T00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : d; })(), depart: b.travelTime || m.time, arrive: m.arrival,
+        from: m.departure || m.from, to: m.destination || m.to, date: (() => { const d = b.travelDate || m.date; return /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? new Date(d + "T00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" }) : d; })(), depart: b.travelTime || m.time, arrive: m.arrival_time || m.arrival,
+        depStation: m.departure_station, arrStation: m.arrival_station, travelDateIso: b.travelDate, isReturn: !!(b.options && b.options.leg === "retour"),
         flightNo: m.flight_no || m.flightNo, driver: m.driver,
       },
       reference: b.reference,
