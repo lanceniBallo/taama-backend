@@ -39,6 +39,17 @@ app.use('/partenaire',express.static(path.join(__dirname,'..','public','partenai
   }
 }));
 
+// Admin Taama Sira, version téléphone (installable sur l'écran d'accueil)
+// Adresse : https://app.taamasira.com/gestion  — les données restent protégées par la clé admin
+app.get('/gestion',(req,res)=>res.redirect(301,'/gestion/'));
+app.use('/gestion',express.static(path.join(__dirname,'..','public','gestion'),{
+  setHeaders(res,file){
+    if(file.endsWith('sw.js')||file.endsWith('.html'))res.setHeader('Cache-Control','no-cache');
+    if(file.endsWith('.webmanifest'))res.setHeader('Content-Type','application/manifest+json');
+    res.setHeader('X-Robots-Tag','noindex');
+  }
+}));
+
 // Page de téléchargement de l'application Android (en attendant le Play Store)
 app.get('/telecharger',(req,res,next)=>req.path==='/telecharger'?res.redirect(301,'/telecharger/'):next());
 app.use('/telecharger',express.static(path.join(__dirname,'..','public','telecharger'),{
