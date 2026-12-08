@@ -424,12 +424,6 @@ function numOrNull(v) {
   const n = Number(v);
   return v === "" || v === null || v === undefined || !Number.isFinite(n) || n < 0 ? null : Math.round(n);
 }
-// Lien vidéo YouTube -> adresse d'intégration (lecture dans l'appli) ; sinon null
-function youtubeEmbed(url) {
-  const m = String(url || "").match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/i);
-  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
-}
-
 async function fetchListings(type) {
   const rows = await apiCall(`/listings?type=${type}`);
   return rows.map((l) => {
@@ -454,7 +448,6 @@ async function fetchListings(type) {
       checkinTime: /^\d{2}:\d{2}$/.test(m.checkin_time || "") ? m.checkin_time : null,
       checkoutTime: /^\d{2}:\d{2}$/.test(m.checkout_time || "") ? m.checkout_time : null,
       cancellation: CANCELLATION_TEXT[m.cancellation] ? m.cancellation : null,
-      videoUrl: /^https:\/\//i.test(m.video_url || "") ? m.video_url : null,
       rating: null,
       ratingAvg: l.rating_avg ? Number(l.rating_avg) : null,
       ratingCount: Number(l.rating_count || 0),
@@ -1784,7 +1777,6 @@ function ItemDetail({ item, back, onBook }) {
     } catch (e) { /* partage annulé */ }
   };
   const specs = [["Chambres", item.bedrooms], ["Lits", item.beds], ["Salles de bain", item.bathrooms]].filter((r) => r[1] !== null && r[1] !== undefined);
-  const yt = youtubeEmbed(item.videoUrl);
   const deposit = Number(item.deposit);
   const condLines = [
     (item.checkinTime || item.checkoutTime) && ["🕛", [item.checkinTime && `Arrivée à partir de ${item.checkinTime}`, item.checkoutTime && `départ avant ${item.checkoutTime}`].filter(Boolean).join(", ")],
@@ -1846,24 +1838,6 @@ function ItemDetail({ item, back, onBook }) {
 
       {item.availability && (
         <div className="px-5 mt-4 text-xs" style={{ color: "#FFFFFF99" }}>Disponibilité : {item.availability}</div>
-      )}
-
-      {item.videoUrl && (
-        <div className="px-5 mt-5">
-          {sectionTitle("Vidéo")}
-          {yt ? (
-            <div className="rounded-xl overflow-hidden" style={{ position: "relative", paddingTop: "56.25%", background: "#000" }}>
-              <iframe src={yt} title="Vidéo" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen
-                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
-            </div>
-          ) : (
-            <a href={item.videoUrl} target="_blank" rel="noopener noreferrer"
-              className="rounded-xl flex flex-col items-center justify-center gap-2" style={{ height: 150, background: "#000", color: "#fff", textDecoration: "none" }}>
-              <span className="w-12 h-12 rounded-full flex items-center justify-center text-xl" style={{ background: "#FFFFFF33" }}>▶</span>
-              <span className="text-sm font-semibold">Voir la vidéo</span>
-            </a>
-          )}
-        </div>
       )}
 
       {specs.length > 0 && (
