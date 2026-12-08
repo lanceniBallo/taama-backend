@@ -715,6 +715,11 @@ const PARTNER_TYPE_TO_LISTING_TYPE = {
 
 // Champs du formulaire de création d'offre, selon le secteur du partenaire.
 // key "meta.xxx" -> stocké dans metadata (JSON) ; sinon -> colonne directe de listings.
+// Équipements proposés aux hôtels et appartements (cases à cocher)
+const AMENITIES = ["Wi-Fi", "Climatisation", "Ventilateur", "Cuisine équipée", "Réfrigérateur", "Micro-ondes",
+  "Télévision", "Canal+", "Netflix", "Eau chaude", "Espace de travail", "Lave-linge", "Parking", "Piscine",
+  "Terrasse", "Balcon", "Groupe électrogène", "Gardien / sécurité", "Petit-déjeuner"];
+
 const OFFER_FIELDS = {
   hotel: [
     { key: "title", label: "Nom de l'hôtel", type: "text", required: true },
@@ -724,6 +729,18 @@ const OFFER_FIELDS = {
     { key: "meta.room_type", label: "Type de chambre", type: "text" },
     { key: "price_fcfa", label: "Prix par nuit (FCFA)", type: "number", required: true },
     { key: "meta.price_hour", label: "Prix par heure (FCFA) — laisser vide si pas de location à l'heure", type: "number" },
+    { key: "meta.bedrooms", label: "Nombre de chambres", type: "number" },
+    { key: "meta.beds", label: "Nombre de lits", type: "number" },
+    { key: "meta.bathrooms", label: "Nombre de salles de bain", type: "number" },
+    { key: "meta.amenities", label: "Équipements", type: "checks", options: AMENITIES },
+    { key: "meta.checkin_time", label: "Arrivée à partir de", type: "time" },
+    { key: "meta.checkout_time", label: "Départ avant", type: "time" },
+    { key: "meta.cancellation", label: "Annulation", type: "select", options: [
+      ["flexible", "Flexible : remboursé à 100 % jusqu'à 24 h avant"],
+      ["moderee", "Modérée : 100 % jusqu'à 5 jours avant, puis 50 %"],
+      ["stricte", "Stricte : 50 % jusqu'à 7 jours avant, puis rien"],
+      ["non_remboursable", "Non remboursable"]] },
+    { key: "meta.deposit", label: "Caution (FCFA) — mettre 0 s'il n'y a pas de caution", type: "number" },
     { key: "meta.availability", label: "Disponibilité", type: "text" },
     { key: "meta.conditions", label: "Conditions", type: "textarea" },
   ],
@@ -784,6 +801,18 @@ const OFFER_FIELDS = {
     { key: "meta.address", label: "Quartier / adresse", type: "text" },
     { key: "price_fcfa", label: "Prix par nuit (FCFA)", type: "number", required: true },
     { key: "meta.price_hour", label: "Prix par heure (FCFA) — laisser vide si pas de location à l'heure", type: "number" },
+    { key: "meta.bedrooms", label: "Nombre de chambres", type: "number" },
+    { key: "meta.beds", label: "Nombre de lits", type: "number" },
+    { key: "meta.bathrooms", label: "Nombre de salles de bain", type: "number" },
+    { key: "meta.amenities", label: "Équipements", type: "checks", options: AMENITIES },
+    { key: "meta.checkin_time", label: "Arrivée à partir de", type: "time" },
+    { key: "meta.checkout_time", label: "Départ avant", type: "time" },
+    { key: "meta.cancellation", label: "Annulation", type: "select", options: [
+      ["flexible", "Flexible : remboursé à 100 % jusqu'à 24 h avant"],
+      ["moderee", "Modérée : 100 % jusqu'à 5 jours avant, puis 50 %"],
+      ["stricte", "Stricte : 50 % jusqu'à 7 jours avant, puis rien"],
+      ["non_remboursable", "Non remboursable"]] },
+    { key: "meta.deposit", label: "Caution (FCFA) — mettre 0 s'il n'y a pas de caution", type: "number" },
     { key: "meta.availability", label: "Disponibilité", type: "text" },
     { key: "meta.conditions", label: "Conditions", type: "textarea" },
   ],
@@ -1207,6 +1236,12 @@ function openOfferForm(existingOffer, opts) {
     if (f.type === "textarea") {
       return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><textarea class="field-textarea" data-key="${f.key}">${esc(value)}</textarea></div>`;
     }
+    if (f.type === "checks") {
+      const picked = Array.isArray(rawValue) ? rawValue : [];
+      const boxes = f.options.map(o => `<label style="display:flex;align-items:center;gap:6px;font-size:13.5px;padding:6px 10px;border:1.5px solid #E3E6EE;border-radius:999px;cursor:pointer;">
+        <input type="checkbox" value="${esc(o)}" ${picked.includes(o) ? "checked" : ""} style="accent-color:#2E9E5B;" /> ${esc(o)}</label>`).join("");
+      return `<div class="field-group"><div class="field-label">${f.label}</div><div data-key="${f.key}" data-checks="1" style="display:flex;flex-wrap:wrap;gap:8px;">${boxes}</div></div>`;
+    }
     return `<div class="field-group"><div class="field-label">${f.label} ${req}</div><input class="field-input" type="${f.type}" data-key="${f.key}" value="${esc(value)}" /></div>`;
   }).join("");
 
@@ -1334,6 +1369,7 @@ $("offer-form-submit").addEventListener("click", async () => {
   const fields = offerFieldsForCurrentPartner();
   const payload = { metadata: {} };
   let badNumber = null;
+  let badUrl = null;
   let missing = false;
 
   if (photosUploading > 0) {
@@ -1347,8 +1383,13 @@ $("offer-form-submit").addEventListener("click", async () => {
       return;
     }
     const el = document.querySelector(`[data-key="${f.key}"]`);
+    if (f.type === "checks") {
+      payload.metadata[f.key.slice(5)] = el ? Array.from(el.querySelectorAll("input:checked")).map(c => c.value) : [];
+      return;
+    }
     const val = el ? (el.dataset.lockedValue !== undefined ? el.dataset.lockedValue : el.value.trim()) : "";
     if (f.required && !val) missing = true;
+    if (f.type === "url" && val && !/^https:\/\//i.test(val)) { badUrl = f.label; return; }
     if (f.key.startsWith("meta.")) {
       if (f.type === "number" && val !== "") {
         const n = Math.round(Number(val));
@@ -1366,6 +1407,10 @@ $("offer-form-submit").addEventListener("click", async () => {
 
   if (missing) {
     $("offer-form-error").textContent = "Merci de remplir tous les champs obligatoires (*).";
+    return;
+  }
+  if (badUrl) {
+    $("offer-form-error").textContent = "Le lien de la vidéo doit commencer par https://";
     return;
   }
   if (badNumber) {
