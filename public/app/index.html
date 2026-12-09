@@ -1465,6 +1465,7 @@ function TripCard({ r, from, to, mode, onChoose }) {
           {r.ratingAvg ? <div className="text-xs" style={{ color: "#6B7690" }}><span style={{ color: "#F5B323" }}>★</span> <b style={{ color: "#0F1B31" }}>{String(r.ratingAvg.toFixed(1)).replace(".", ",")}</b> ({r.ratingCount})</div>
             : <div className="text-xs" style={{ color: "#6B7690" }}>Nouveau sur Taama Sira</div>}
         </div>
+        {r.source === "duffel" && <div className="text-[11px] px-2.5 py-1 rounded-full font-semibold shrink-0" style={{ background: "#E8ECFF", color: "#2D3FA8" }}>Billet en ligne</div>}
         {r.dateIso && <div className="text-[11px] px-2.5 py-1 rounded-full font-medium" style={{ background: "#F1F3F8", color: "#4A5468" }}>{dayLabel(r.dateIso).long}</div>}
       </div>
       <div className="flex items-start justify-between mt-4 gap-2">
@@ -1477,6 +1478,7 @@ function TripCard({ r, from, to, mode, onChoose }) {
           <div className="text-[12px]" style={{ color: "#6B7690" }}>{dur || " "}</div>
           <div className="w-full my-1" style={{ borderTop: "2px solid #E3E7EF" }} />
           <div className="text-[12px] font-semibold" style={{ color: r.stops === 0 ? "#2D3FA8" : "#6B7690" }}>{stopTxt}</div>
+          {r.via && r.via.length > 0 && <div className="text-[11px] text-center" style={{ color: "#6B7690" }}>via {r.via.join(", ")}</div>}
         </div>
         <div className="min-w-0 text-right">
           <div className="text-[22px] font-bold leading-none">{r.arrTime || "--:--"}</div>
@@ -1489,8 +1491,10 @@ function TripCard({ r, from, to, mode, onChoose }) {
           <span className="text-[12.5px] font-semibold px-3 py-1.5 rounded-full" style={{ background: few ? "#FDE7E7" : "#FFF1DB", color: few ? "#B23A3A" : "#A8640E" }}>
             {r.seats <= 0 ? "Complet" : few ? `Plus que ${r.seats} place${r.seats > 1 ? "s" : ""}` : `${r.seats} places disponibles`}
           </span>
+        ) : r.source === "duffel" ? (
+          <span className="text-[12px]" style={{ color: "#6B7690" }}>{r.baggage}{r.refundable === false ? " · non remboursable" : ""}</span>
         ) : <span />}
-        <span className="text-right"><span className="text-[20px] font-bold">{kFCFA(r.priceRaw)}</span> <span className="text-[12px] font-semibold" style={{ color: "#6B7690" }}>FCFA</span></span>
+        <span className="text-right shrink-0"><span className="text-[20px] font-bold">{kFCFA(r.priceRaw)}</span> <span className="text-[12px] font-semibold" style={{ color: "#6B7690" }}>FCFA</span></span>
       </div>
     </button>
   );
@@ -1512,6 +1516,7 @@ function Tickets({ back, onBook }) {
   const [onlyDirect, setOnlyDirect] = useState(false);
   const [outbound, setOutbound] = useState(null);
   const [day, setDay] = useState(() => isoDay(0));
+  const [online, setOnline] = useState({ key: "", results: [], loading: false, message: "" }); // vols Duffel
 
   const isRound = tripType === "aller-retour";
   const cities = mode === "vol" ? FLIGHT_CITIES : BUS_CITIES;
@@ -1527,10 +1532,23 @@ function Tickets({ back, onBook }) {
     setOutbound(null); setDay(date); setStep("aller"); load();
   };
   const swap = () => { setFrom(to); setTo(from); };
+
+  // Vols internationaux en ligne (Duffel) : recherchés pour le jour affiché, en plus des compagnies partenaires
+  useEffect(() => {
+    if (mode !== "vol" || step === "search" || !legFrom || !legTo || day < isoDay(0)) return;
+    const key = [legFrom, legTo, day].join("|");
+    let off = false;
+    setOnline((o) => ({ key, results: o.key === key ? o.results : [], loading: true, message: "" }));
+    apiCall(`/duffel/search?from=${encodeURIComponent(legFrom)}&to=${encodeURIComponent(legTo)}&date=${day}`)
+      .then((d) => { if (!off) setOnline({ key, results: (d && d.results) || [], loading: false, message: (d && d.message) || "" }); })
+      .catch(() => { if (!off) setOnline({ key, results: [], loading: false, message: "" }); });
+    return () => { off = true; };
+  }, [mode, step, legFrom, legTo, day]);
   const switchMode = (m) => { setMode(m); setStep("search"); setResults([]); setTo(m === "vol" ? "Dakar (Sénégal)" : "Sikasso"); };
 
   // Trajets du sens en cours ; une offre sans date part tous les jours
-  const routeTrips = results.filter((r) => sameCity(r.dep, legFrom) && sameCity(r.dest, legTo));
+  const onlineNow = mode === "vol" && online.key === [legFrom, legTo, day].join("|") ? online.results : [];
+  const routeTrips = [...results.filter((r) => sameCity(r.dep, legFrom) && sameCity(r.dest, legTo)), ...onlineNow];
   const onDay = (r, d) => !r.dateIso || r.dateIso === d;
   const today = isoDay(0);
   const stripStart = (() => { const s0 = addDays(day, -2); return s0 < today ? today : s0; })();
@@ -1551,6 +1569,7 @@ function Tickets({ back, onBook }) {
     flightNo: r.flightNo, baggage: r.baggage, from: r.dep || legFrom, to: r.dest || legTo, date: legDate,
     depart: r.timeHHMM, arrive: r.arrTime, depStation: r.depStation, arrStation: r.arrStation,
     travelDate: legDate, travelTime: r.timeHHMM,
+    source: r.source, offerId: r.offerId, refundable: r.refundable, via: r.via,
   });
   const choose = (r) => {
     const legDate = r.dateIso || day;
@@ -1684,12 +1703,20 @@ function Tickets({ back, onBook }) {
           <Chip on={onlyDirect} onClick={() => setOnlyDirect(!onlyDirect)}>{mode === "vol" ? "Vol direct" : "Direct"}</Chip>
         </div>
         <div className="text-[13px] mt-3 mb-3" style={{ color: "#FFFFFFb3" }}>
-          {loading ? "Recherche des départs…" : `${list.length} départ${list.length > 1 ? "s" : ""} · prix par place`}
+          {loading || (mode === "vol" && online.loading) ? (mode === "vol" ? "Recherche des vols (compagnies partenaires et vols internationaux)…" : "Recherche des départs…") : `${list.length} ${mode === "vol" ? "vol" : "départ"}${list.length > 1 ? "s" : ""} · prix par ${mode === "vol" ? "passager" : "place"}`}
         </div>
         <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-4">
           {!loading && list.map((r) => <TripCard key={r.id} r={r} from={legFrom} to={legTo} mode={mode} onChoose={() => choose(r)} />)}
         </div>
-        {!loading && list.length === 0 && (
+        {mode === "vol" && onlineNow.length > 0 && passengers > 1 && (
+          <div className="rounded-2xl p-3 mt-3 text-[12.5px]" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>
+            Vols « Billet en ligne » : une réservation par passager pour le moment.
+          </div>
+        )}
+        {mode === "vol" && online.message && !online.loading && (
+          <div className="rounded-2xl p-3 mt-3 text-[12.5px]" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>{online.message}</div>
+        )}
+        {!loading && !(mode === "vol" && online.loading) && list.length === 0 && (
           <div className="rounded-2xl p-4 text-[13px]" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>
             {routeTrips.length ? "Aucun départ ce jour-là. Choisissez une autre date ci-dessus." : `Aucun ${mode === "vol" ? "vol" : "départ"} ${shortCity(legFrom)} → ${shortCity(legTo)} pour le moment.`}
           </div>
@@ -2725,7 +2752,8 @@ function PassengerForm({ item, back, onNext }) {
     docType: "Passeport", docNumero: "", docExpiration: "", docPays: "",
   });
   const set = (k) => (e) => setP({ ...p, [k]: e.target.value });
-  const canNext = p.nom && p.prenoms && p.docNumero;
+  const online = item && item.source === "duffel";
+  const canNext = p.nom && p.prenoms && p.docNumero && (!online || p.naissance);
 
   return (
     <div className="pb-8">
@@ -2738,7 +2766,7 @@ function PassengerForm({ item, back, onNext }) {
           <Field emoji="👤" label="Nom"><input value={p.nom} onChange={set("nom")} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
           <Field emoji="👤" label="Prénom(s)"><input value={p.prenoms} onChange={set("prenoms")} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
           <div className="flex gap-3">
-            <div className="flex-1"><Field emoji="🎂" label="Date de naissance"><input type="date" value={p.naissance} onChange={set("naissance")} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field></div>
+            <div className="flex-1"><Field emoji="🎂" label={online ? "Date de naissance *" : "Date de naissance"}><input type="date" value={p.naissance} onChange={set("naissance")} className="w-full min-w-0 text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field></div>
             <div className="flex-1">
               <Field emoji="⚧" label="Sexe">
                 <select value={p.sexe} onChange={set("sexe")} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }}>
@@ -2863,9 +2891,10 @@ function TripOptions({ item, back, onNext }) {
 }
 
 function TripRecap({ item, passenger, contact, options, back, onNext }) {
-  const basePrice = parsePriceFcfa(item.price);
-  const taxes = Math.round(basePrice * 0.05);
-  const serviceFee = 1500;
+  const online = item.source === "duffel";
+  const basePrice = online ? Number(item.priceRaw) || parsePriceFcfa(item.price) : parsePriceFcfa(item.price);
+  const taxes = online ? 0 : Math.round(basePrice * 0.05);
+  const serviceFee = online ? 0 : 1500;
   const optionsTotal = Object.keys(options).reduce((sum, k) => sum + (options[k] ? OPTION_PRICES[k] : 0), 0);
   const total = basePrice + taxes + serviceFee + optionsTotal;
   const optionLabels = { bagage: "Bagage supplémentaire", siege: "Choix du siège", repas: "Repas spécial", assistance: "Assistance aéroport", assurance: "Assurance voyage" };
@@ -2903,14 +2932,16 @@ function TripRecap({ item, passenger, contact, options, back, onNext }) {
         <div className="bg-white rounded-xl p-4 border border-black/5">
           <div className="text-xs uppercase tracking-wide text-black/40 mb-2">Prix</div>
           <div className="flex items-center justify-between text-sm mt-1" style={{ color: "#1B2A4A" }}>
-            <span>Prix du billet</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{basePrice.toLocaleString("fr-FR")} FCFA</span>
+            <span>{online ? "Prix du billet (taxes et frais inclus)" : "Prix du billet"}</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{basePrice.toLocaleString("fr-FR")} FCFA</span>
           </div>
+          {!online && (<>
           <div className="flex items-center justify-between text-sm mt-1" style={{ color: "#1B2A4A" }}>
             <span>Taxes</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{taxes.toLocaleString("fr-FR")} FCFA</span>
           </div>
           <div className="flex items-center justify-between text-sm mt-1" style={{ color: "#1B2A4A" }}>
             <span>Frais de service Taama Sira</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{serviceFee.toLocaleString("fr-FR")} FCFA</span>
           </div>
+          </>)}
           {optionsTotal > 0 && (
             <div className="flex items-center justify-between text-sm mt-1" style={{ color: "#1B2A4A" }}>
               <span>Options supplémentaires</span><span style={{ fontFamily: "'IBM Plex Mono', monospace" }}>{optionsTotal.toLocaleString("fr-FR")} FCFA</span>
@@ -2921,6 +2952,11 @@ function TripRecap({ item, passenger, contact, options, back, onNext }) {
           </div>
         </div>
 
+        {online && (
+          <div className="rounded-xl p-3 text-xs" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>
+            Billet en ligne : après votre paiement, Taama Sira vérifie et émet le billet auprès de la compagnie. Vous recevez le numéro de réservation (PNR) dans « Mes réservations ».{item.refundable === false ? " Ce tarif n'est pas remboursable." : ""}
+          </div>
+        )}
         <button
           onClick={() => onNext(total)}
           className="ts-cta w-full py-3.5"
@@ -3450,7 +3486,8 @@ function bookingIsDone(b) {
 }
 
 function BookingRow({ b, onReceipt, onReview, onRefund }) {
-  const canRefund = onRefund && (b.status === "En attente" || b.status === "Confirmé") && !b.boardedAt && !b.refundRequestedAt && b.paymentStatus === "payé";
+  const dfl = b.options && b.options.duffel; // billet en ligne (Duffel)
+  const canRefund = onRefund && !dfl && (b.status === "En attente" || b.status === "Confirmé") && !b.boardedAt && !b.refundRequestedAt && b.paymentStatus === "payé";
   const dueText = b.refundDueAt ? new Date(b.refundDueAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const st = STATUS_STYLE[b.status] || STATUS_STYLE["Confirmé"];
   const canOpen = b.status === "Confirmé" && onReceipt;
@@ -3480,6 +3517,9 @@ function BookingRow({ b, onReceipt, onReview, onRefund }) {
         <span className="text-[12px] font-semibold px-3 py-1 rounded-full shrink-0" style={{ background: pill.bg, color: pill.color }}>{pill.text}</span>
       </div>
       {b.rescheduled && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
+      {dfl && (dfl.booking_reference
+        ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#2F7A4F" }}>✈️ Billet émis · PNR <b>{dfl.booking_reference}</b>{dfl.tickets && dfl.tickets[0] ? " · e-ticket " + dfl.tickets[0] : ""}</div>
+        : b.status === "En attente" ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>✈️ Billet en cours d'émission par Taama Sira</div> : null)}
       {b.refundRequestedAt && (b.paymentStatus === "remboursé"
         ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#3D6B4F" }}>↩︎ Remboursé sur votre Mobile Money ✓</div>
         : b.refundStatus === "refusé"
@@ -3756,6 +3796,30 @@ function TaamaApp() {
       return;
     }
 
+    // Billet en ligne (Duffel) : le serveur recalcule le prix et enregistre la réservation à émettre
+    const bookOnline = (leg, extra) => apiCall("/duffel/book", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: JSON.stringify({ offer_id: leg.offerId, from: leg.from, to: leg.to, payment_method: method, payer_phone: payerPhone || null, passenger: passengerInfo, contact: contactInfo, ...(extra || {}) }),
+    });
+    if (checkoutItem.source === "duffel") {
+      const booking = await bookOnline(checkoutItem);
+      if (checkoutItem.returnLeg) {
+        const rl = checkoutItem.returnLeg;
+        try {
+          if (rl.source === "duffel") await bookOnline(rl);
+          else await apiCall("/bookings", { method: "POST", headers: { Authorization: "Bearer " + token }, body: JSON.stringify({ listing_id: rl.id, payment_method: method, payer_phone: payerPhone || null, passenger_name: passengerInfo ? `${passengerInfo.prenoms} ${passengerInfo.nom}` : null, contact_phone: contactInfo ? contactInfo.telephone : null, contact_email: contactInfo ? contactInfo.email : null, options: { trip: "aller-retour", leg: "retour", outbound_reference: booking.reference, travel_date: rl.travelDate || null, travel_time: rl.travelTime || null } }) });
+        } catch (e) {
+          alert("L'aller est réservé (" + booking.reference + "), mais le retour n'a pas pu être réservé : " + (e.message || "réessayez depuis Billets."));
+        }
+      }
+      setLastReference(booking.reference);
+      setFinalTotal(Number(booking.price_fcfa) + (checkoutItem.returnLeg ? Number(checkoutItem.returnLeg.priceRaw || 0) : 0));
+      await loadBookings(token);
+      setScreen("confirmation");
+      return;
+    }
+
     let listingId = checkoutItem.id;
     if (!listingId) {
       const listing = await apiCall("/listings", {
@@ -3789,7 +3853,10 @@ function TaamaApp() {
     });
 
     // Aller-retour : on réserve aussi le trajet retour (2e réservation reliée à la 1re)
-    if (checkoutItem.returnLeg && checkoutItem.returnLeg.id) {
+    if (checkoutItem.returnLeg && checkoutItem.returnLeg.source === "duffel") {
+      try { await bookOnline(checkoutItem.returnLeg); }
+      catch (e) { alert("L'aller est réservé (" + booking.reference + "), mais le retour n'a pas pu être réservé : " + (e.message || "réessayez depuis Billets.")); }
+    } else if (checkoutItem.returnLeg && checkoutItem.returnLeg.id) {
       const rl = checkoutItem.returnLeg;
       try {
         await apiCall("/bookings", {
@@ -3915,7 +3982,7 @@ function TaamaApp() {
       <ContactForm
         item={checkoutItem}
         back={() => setScreen("passenger")}
-        onNext={(c) => { setContactInfo(c); setScreen("options"); }}
+        onNext={(c) => { setContactInfo(c); if (checkoutItem.source === "duffel") { setTripOptionsState({}); setScreen("recap"); } else setScreen("options"); }}
       />
     ),
     options: checkoutItem && (
@@ -3931,7 +3998,7 @@ function TaamaApp() {
         passenger={passengerInfo}
         contact={contactInfo}
         options={tripOptionsState}
-        back={() => setScreen("options")}
+        back={() => setScreen(checkoutItem.source === "duffel" ? "contact" : "options")}
         onNext={(total) => { setFinalTotal(total); setScreen("checkout"); }}
       />
     ),

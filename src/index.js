@@ -96,6 +96,9 @@ app.use('/webhooks',waActivation.hooks);
 app.use('/auth',authRoutes);
 app.use('/listings',listingsRoutes);
 app.use('/bookings',bookingsRoutes);
+const duffel=require('./routes/duffel');
+app.use('/duffel',duffel.pub); // vols internationaux (recherche + réservation)
+app.use('/admin',duffel.admin); // émission des billets Duffel après validation
 app.use('/auth',partnerAuthRoutes);
 app.use('/auth',require('./routes/account')); // DELETE /auth/me : suppression du compte client
 app.use('/admin', require('./routes/adminEventsStream')); // temps réel pour l'app Admin
