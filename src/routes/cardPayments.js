@@ -12,6 +12,7 @@
 //   MONEROO_SECRET_KEY       clé secrète Moneroo (clé de test pour les essais, clé live pour les vrais paiements)
 //   MONEROO_WEBHOOK_SECRET   secret du webhook créé dans le tableau de bord Moneroo (URL : https://app.taamasira.com/webhooks/moneroo)
 //   MONEROO_FALLBACK_EMAIL   e-mail envoyé à Moneroo si le client n'en a pas (défaut paiements@taamasira.com)
+//   MONEROO_METHODS          méthodes Moneroo proposées (défaut card_xof ; « all » = toutes, pour les essais)
 //   PUBLIC_APP_URL           adresse de l'appli client (défaut https://app.taamasira.com/app/)
 const express = require('express');
 const jwt = require('jsonwebtoken');
@@ -25,6 +26,11 @@ const STALE_HOURS = 2;
 
 function secret() { return String(process.env.MONEROO_SECRET_KEY || '').trim(); }
 function isEnabled() { return Boolean(secret()); }
+// Méthodes proposées sur la page Moneroo : carte XOF par défaut. MONEROO_METHODS=all pour tout laisser (utile en mode test).
+function methods() {
+  const v = String(process.env.MONEROO_METHODS || 'card_xof').trim();
+  return v.toLowerCase() === 'all' ? null : v.split(',').map((x) => x.trim()).filter(Boolean);
+}
 
 async function moneroo(method, path, body) {
   const res = await fetch(API + path, {
@@ -146,7 +152,7 @@ pub.post('/card/start', requireAuth, async (req, res) => {
         phone: String(first.contact_phone || first.user_phone || '').replace(/[^\d+]/g, '') || undefined,
       },
       metadata: { references: rows.map((b) => b.reference).join(','), user_id: String(req.user.userId) },
-      methods: ['card_xof'],
+      ...(methods() ? { methods: methods() } : {}),
     });
     await pool.query(
       `UPDATE bookings SET options = COALESCE(options::jsonb,'{}'::jsonb) || jsonb_build_object('card_payment_id', $2::text, 'card_status', 'en cours') WHERE id = ANY($1::uuid[])`,
