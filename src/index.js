@@ -99,6 +99,9 @@ app.use('/bookings',bookingsRoutes);
 const duffel=require('./routes/duffel');
 app.use('/duffel',duffel.pub); // vols internationaux (recherche + réservation)
 app.use('/admin',duffel.admin); // émission des billets Duffel après validation
+const cardPayments=require('./routes/cardPayments');
+app.use('/payments',cardPayments.pub); // paiement par carte bancaire (Moneroo)
+app.use('/webhooks',cardPayments.hooks);
 app.use('/auth',partnerAuthRoutes);
 app.use('/auth',require('./routes/account')); // DELETE /auth/me : suppression du compte client
 app.use('/admin', require('./routes/adminEventsStream')); // temps réel pour l'app Admin

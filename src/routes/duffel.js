@@ -251,6 +251,7 @@ pub.post('/book', requireAuth, async (req, res) => {
     status: 'à émettre',
     test: isTestMode(),
   };
+  const isCard = b.payment_method === 'card'; // payé ensuite sur la page Moneroo
   const subtitle = `${fromLabel || seg0.origin.iata_code} → ${toLabel || segN.destination.iata_code} · ${item.flightNo}`;
   const client = await pool.connect();
   try {
@@ -265,12 +266,12 @@ pub.post('/book', requireAuth, async (req, res) => {
       try {
         inserted = await client.query(
           `INSERT INTO bookings (reference,user_id,listing_id,status,price_fcfa,payment_method,passenger_name,passenger_document,contact_phone,contact_email,options,commission_rate,commission_fcfa,partner_amount_fcfa,payment_status,paid_at,payment_provider)
-           VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'payé',now(),$14) RETURNING *`,
-          [makeReference(), req.user.userId, lst.rows[0].id, price.total, String(b.payment_method || 'manuel').slice(0, 20), `${given} ${family}`, duffelData.passenger.doc_number ? `${duffelData.passenger.doc_type || 'Document'} · ${duffelData.passenger.doc_number}` : null, phone, email, opts, price.rate, price.commission, price.cost, String(b.payment_method || 'manuel').slice(0, 20)]);
+           VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$15::varchar,CASE WHEN $15::varchar='payé' THEN now() END,$14) RETURNING *`,
+          [makeReference(), req.user.userId, lst.rows[0].id, price.total, String(b.payment_method || 'manuel').slice(0, 20), `${given} ${family}`, duffelData.passenger.doc_number ? `${duffelData.passenger.doc_type || 'Document'} · ${duffelData.passenger.doc_number}` : null, phone, email, opts, price.rate, price.commission, price.cost, isCard ? 'moneroo' : String(b.payment_method || 'manuel').slice(0, 20), isCard ? 'en_attente' : 'payé']);
         break;
       } catch (e) { if (e.code !== '23505' || attempt === 2) throw e; }
     }
-    await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'booking_paid',$2,$3)`, [inserted.rows[0].id, price.total, `Vol ${item.company} ${inserted.rows[0].reference}`]);
+    if (!isCard) await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'booking_paid',$2,$3)`, [inserted.rows[0].id, price.total, `Vol ${item.company} ${inserted.rows[0].reference}`]);
     await client.query('COMMIT');
     adminEvents.emit('booking', { id: inserted.rows[0].id, reference: inserted.rows[0].reference, status: 'En attente' });
     return res.status(201).json(inserted.rows[0]);
