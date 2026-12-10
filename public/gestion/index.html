@@ -203,6 +203,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;font
   tr.rv-day td{background:rgba(255,212,90,.08);color:#FFD45A;font-weight:700;font-size:12.5px;padding:10px 11px;border-bottom:1px solid rgba(255,212,90,.25)}
   tr.rv-day td small{color:#fff;opacity:.8;font-weight:500;margin-left:10px}
 </style>
+<section class="card" id="duffelCard" style="display:none">
+<div class="sectionTitle">✈️ Vols internationaux à émettre</div><div class="sub" id="duffelSub">Billets en ligne (Duffel) : vérifie le paiement du client, puis émets le billet</div>
+<table><thead><tr><th>Date</th><th>Référence</th><th>Passager</th><th>Vol</th><th>Payé</th><th>Statut</th><th></th></tr></thead>
+<tbody id="duffelTableBody"></tbody></table>
+</section>
 <section class="card">
 <div class="sectionTitle">Réservations</div><div class="sub">Classées par jour · connecté en direct au backend Taama Sira</div>
 <div class="rv-bar">
@@ -838,7 +843,7 @@ async function loadFinances() {
   }
 }
 
-const REFUND_PAY_LABELS = { orange_money: "Orange Money", moov_money: "Moov Money", wave: "Wave" };
+const REFUND_PAY_LABELS = { orange_money: "Orange Money", moov_money: "Moov Money", wave: "Wave", orange: "Orange Money", moov: "Moov Money", card: "Carte bancaire" };
 async function loadRefunds() {
   const body = document.getElementById("refundsTableBody");
   try {
@@ -1047,7 +1052,51 @@ function rvRender() {
   }).join("");
 }
 
+const DUFFEL_PILLS = { "à émettre": ["wait pill", "À émettre"], "en cours": ["wait pill", "Émission…"], "émis": ["pill", "Émis"] };
+async function loadDuffel() {
+  const card = document.getElementById("duffelCard"), body = document.getElementById("duffelTableBody");
+  try {
+    const data = await adminFetch("/admin/duffel/pending");
+    const list = data.bookings || [];
+    if (!data.enabled && !list.length) { card.style.display = "none"; return; }
+    card.style.display = "";
+    const todo = list.filter((b) => b.status === "En attente" && b.duffel && b.duffel.status !== "émis").length;
+    document.getElementById("duffelSub").textContent = (data.enabled ? (data.test ? "Mode TEST Duffel (billets fictifs) · " : "") : "⚠ DUFFEL_ACCESS_TOKEN absent sur Railway · ") + (todo ? `${todo} billet${todo > 1 ? "s" : ""} à émettre` : "Aucun billet en attente");
+    if (!list.length) { body.innerHTML = `<tr><td colspan="7" style="opacity:.6">Aucun vol international réservé pour le moment</td></tr>`; return; }
+    body.innerHTML = list.map((b) => {
+      const d = b.duffel || {}, m = b.listing_metadata || {};
+      const st = b.status === "Annulé" ? ["cancel pill", "Annulé"] : (DUFFEL_PILLS[d.status] || ["pill", d.status || "—"]);
+      const canIssue = b.status === "En attente" && b.payment_status === "payé" && d.status !== "émis" && d.status !== "en cours";
+      return `<tr>
+        <td>${b.created_at ? new Date(b.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+        <td class="gold">${esc(b.reference)}</td>
+        <td>${esc(b.passenger_name || b.user_name || "—")}<div style="font-size:11px;opacity:.7">${esc(b.contact_phone || b.user_phone || "")}</div></td>
+        <td>${esc(b.listing_title || "")}<div style="font-size:11px;opacity:.7">${esc(b.listing_subtitle || "")}${m.date ? " · " + esc(m.date) + (m.time ? " " + esc(m.time) : "") : ""}</div></td>
+        <td>${formatFCFA(b.price_fcfa)}<div style="font-size:11px;opacity:.7">${esc(b.payment_method || "")} · ${esc(b.payment_status || "")}</div></td>
+        <td><span class="${st[0]}">${st[1]}</span>${d.booking_reference ? `<div style="font-size:11px;margin-top:4px">PNR <b>${esc(d.booking_reference)}</b></div>` : ""}${d.last_error && d.status !== "émis" ? `<div style="font-size:11px;color:#ff6b6b;margin-top:4px">${esc(d.last_error)}</div>` : ""}</td>
+        <td>${canIssue ? `<button class="row-action" style="width:auto;min-width:0;padding:0 12px;white-space:nowrap" data-duffel-issue="${esc(b.id)}">✈️ Émettre le billet</button>` : "—"}</td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    if (e.status === 401) return;
+    card.style.display = "";
+    body.innerHTML = `<tr><td colspan="7" style="opacity:.6">Erreur de chargement</td></tr>`;
+  }
+}
+document.getElementById("duffelTableBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-duffel-issue]");
+  if (!btn) return;
+  if (!confirm("As-tu bien reçu le paiement du client ?\n\nLe billet va être acheté chez Duffel (débité du solde Duffel). Cette action ne peut pas être annulée.")) return;
+  btn.disabled = true; btn.textContent = "Émission…";
+  try {
+    const r = await adminFetch(`/admin/duffel/${btn.dataset.duffelIssue}/issue`, { method: "POST" });
+    alert("Billet émis ✓\nPNR : " + r.pnr + (r.tickets && r.tickets.length ? "\nE-ticket : " + r.tickets.join(", ") : ""));
+  } catch (err) { alert(err.message || "Émission impossible."); }
+  loadDuffel(); loadBookings();
+});
+
 async function loadBookings() {
+  loadDuffel();
   const body = document.getElementById("bookingsTableBody");
   try {
     const data = await adminFetch("/admin/bookings");
