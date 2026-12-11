@@ -1,5 +1,7 @@
 const express = require("express");
 const pool = require("../db");
+const { notifyPartner } = require("../utils/push");
+const { recordConfirmedPayment } = require("../utils/payments");
 
 const router = express.Router();
 
@@ -185,14 +187,38 @@ router.put("/bookings/:id/payment", requireAdmin, async (req, res) => {
       return res.status(400).json({ success: false, error: "Statut de paiement invalide", allowedPaymentStatuses });
     }
 
-    const result = await pool.query(
-      "UPDATE bookings SET payment_status = $1 WHERE id = $2 RETURNING *",
-      [payment_status, id]
-    );
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, error: "Réservation introuvable" });
+    // Confirmation manuelle d'un paiement réellement reçu (espèces, Orange Money vérifié à la main...) :
+    // on enregistre l'entrée comptable et on prévient le partenaire, comme pour un paiement automatique.
+    const client = await pool.connect();
+    let booking, partnerId = null;
+    try {
+      await client.query("BEGIN");
+      const cur = await client.query("SELECT payment_status FROM bookings WHERE id = $1 FOR UPDATE", [id]);
+      if (cur.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ success: false, error: "Réservation introuvable" });
+      }
+      const wasPaid = cur.rows[0].payment_status === "payé";
+      const result = await client.query(
+        `UPDATE bookings SET payment_status = $1,
+           paid_at = CASE WHEN $1 = 'payé' THEN COALESCE(paid_at, now()) ELSE paid_at END,
+           payment_provider = CASE WHEN $1 = 'payé' AND payment_provider IS NULL THEN 'manuel' ELSE payment_provider END
+         WHERE id = $2 RETURNING *`,
+        [payment_status, id]
+      );
+      booking = result.rows[0];
+      if (payment_status === "payé" && !wasPaid) {
+        partnerId = await recordConfirmedPayment(client, id, "Paiement confirmé par l'admin");
+      }
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
     }
-    res.json({ success: true, message: "Statut du paiement mis à jour", booking: result.rows[0] });
+    if (partnerId) notifyPartner(partnerId);
+    res.json({ success: true, message: "Statut du paiement mis à jour", booking });
   } catch (error) {
     console.error("Erreur PUT /admin/bookings/:id/payment :", error.message);
     res.status(500).json({ success: false, error: "Impossible de modifier le paiement" });

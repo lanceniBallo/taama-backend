@@ -8,6 +8,7 @@ const { notifyPartner } = require('../utils/push');
 const { ensureFeatureTables } = require('../utils/features');
 const adminEvents = require('../adminEvents');
 const activationFee = require('../utils/activationFee');
+const { simulatedPaymentsAllowed, recordConfirmedPayment } = require('../utils/payments');
 
 const router = express.Router();
 
@@ -57,6 +58,9 @@ router.post('/', requireAuth, async(req,res)=>{
     const {rate,commission,partnerAmount}=splitAmount(price,listing.type,await getLiveCommissionRate(listing.type));
     // Carte bancaire : la réservation attend la confirmation de Moneroo (voir routes/cardPayments.js)
     const isCard=payment_method==='card';
+    // Mobile Money / autres moyens : la réservation reste « en attente de paiement » jusqu'à la
+    // confirmation réelle (webhook PATCH /bookings/:id/confirm ou admin). Plus de « payé » automatique.
+    const paidNow=!isCard&&simulatedPaymentsAllowed();
     const client=await pool.connect();
     try{
       await client.query('BEGIN');
@@ -71,17 +75,16 @@ router.post('/', requireAuth, async(req,res)=>{
       let inserted;
       for(let attempt=0;attempt<3;attempt++){
         const reference=makeReference();
-        try{ inserted=await client.query(`INSERT INTO bookings (reference,user_id,listing_id,status,price_fcfa,payment_method,passenger_name,passenger_document,contact_phone,contact_email,options,commission_rate,commission_fcfa,partner_amount_fcfa,payment_status,paid_at,payment_provider) VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::varchar,CASE WHEN $14::varchar='payé' THEN now() END,$15) RETURNING *`,[reference,req.user.userId,listing_id,price,payment_method||'manuel',passenger_name||null,passenger_document||null,contact_phone||null,contact_email||null,opts,rate,commission,partnerAmount,isCard?'en_attente':'payé',isCard?'moneroo':(payment_method||'manuel')]);break;}catch(e){if(e.code!=='23505'||attempt===2)throw e;}
+        try{ inserted=await client.query(`INSERT INTO bookings (reference,user_id,listing_id,status,price_fcfa,payment_method,passenger_name,passenger_document,contact_phone,contact_email,options,commission_rate,commission_fcfa,partner_amount_fcfa,payment_status,paid_at,payment_provider) VALUES ($1,$2,$3,'En attente',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::varchar,CASE WHEN $14::varchar='payé' THEN now() END,$15) RETURNING *`,[reference,req.user.userId,listing_id,price,payment_method||'manuel',passenger_name||null,passenger_document||null,contact_phone||null,contact_email||null,opts,rate,commission,partnerAmount,paidNow?'payé':'en_attente',isCard?'moneroo':(payment_method||'manuel')]);break;}catch(e){if(e.code!=='23505'||attempt===2)throw e;}
       }
-      // NB: pas d'API de paiement réelle branchée (prototype) — le paiement est marqué "payé" immédiatement à la création.
-      // À remplacer par 'booking_pending' + webhook réel quand une vraie intégration Orange Money/Moov sera en place.
-      if(!isCard)await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,[inserted.rows[0].id,listing.partner_id,price,`Réservation ${inserted.rows[0].reference}`]);
+      // Écritures comptables seulement si l'argent est reçu (sinon : au moment de la confirmation du paiement)
+      if(paidNow)await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,[inserted.rows[0].id,listing.partner_id,price,`Réservation ${inserted.rows[0].reference}`]);
       if(fee>0){
         await client.query('UPDATE users SET activation_fee_paid_at=now() WHERE id=$1',[req.user.userId]);
-        if(!isCard)await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,[inserted.rows[0].id,fee,`Frais du code SMS d'inscription (${inserted.rows[0].reference})`]);
+        if(paidNow)await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,[inserted.rows[0].id,fee,`Frais du code SMS d'inscription (${inserted.rows[0].reference})`]);
       }
       await client.query('COMMIT');
-      if(!isCard)notifyPartner(listing.partner_id); // notification "Nouvelle réservation" sur les appareils du partenaire
+      if(paidNow)notifyPartner(listing.partner_id); // notification "Nouvelle réservation" sur les appareils du partenaire
       return res.status(201).json(inserted.rows[0]);
     }catch(err){await client.query('ROLLBACK');throw err;}finally{client.release();}
   }catch(err){console.error('create booking:',err.message);return res.status(500).json({error:'Erreur serveur'});}
@@ -150,8 +153,10 @@ router.patch('/:id/confirm', async(req,res)=>{
     if(existing.rows[0]){await client.query('COMMIT');return res.json(existing.rows[0]);}
     const {rows}=await client.query(`UPDATE bookings SET status='En attente',payment_status='payé',paid_at=now(),payment_provider=$2,payment_reference=$3 WHERE id=$1 AND payment_status<>'payé' RETURNING *`,[req.params.id,provider,paymentReference]);
     if(!rows[0]){await client.query('ROLLBACK');return res.status(409).json({error:'Réservation introuvable ou paiement déjà traité'});}
-    await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) SELECT b.id,l.partner_id,'booking_paid',b.price_fcfa,'Paiement confirmé '||b.reference FROM bookings b JOIN listings l ON l.id=b.listing_id WHERE b.id=$1`,[req.params.id]);
+    const partnerId=await recordConfirmedPayment(client,rows[0].id,'Paiement confirmé');
     await client.query('COMMIT');
+    if(partnerId)notifyPartner(partnerId); // le partenaire peut maintenant valider
+    adminEvents.emit('booking',{id:rows[0].id,reference:rows[0].reference,status:'En attente'});
     return res.json(rows[0]);
   }catch(err){await client.query('ROLLBACK');console.error('confirm booking:',err.message);return res.status(500).json({error:'Erreur serveur'});}finally{client.release();}
 });
