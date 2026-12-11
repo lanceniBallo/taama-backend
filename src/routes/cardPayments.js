@@ -1,18 +1,22 @@
-// Paiement par carte bancaire (Visa / Mastercard) via Moneroo — https://moneroo.io
+// Paiement en ligne via Moneroo — https://moneroo.io
+// Carte bancaire (Visa / Mastercard), et Orange Money / Moov Money Mali quand MONEROO_METHODS les active
+// (voir utils/moneroo.js). Les routes gardent le nom « card » pour ne rien casser côté appli.
 //
 // Parcours :
-//   1. Le client choisit « Carte bancaire » : ses réservations sont créées avec payment_status 'en_attente'.
+//   1. Le client choisit un moyen payé par Moneroo : ses réservations sont créées avec payment_status
+//      'en_attente' et payment_provider 'moneroo'.
 //   2. POST /payments/card/start -> Moneroo renvoie une page de paiement sécurisée, le client y est redirigé.
 //   3. Retour sur l'appli (/app/?paiement=carte&ref=…) -> GET /payments/card/check vérifie auprès de Moneroo.
 //      Le webhook POST /webhooks/moneroo fait la même vérification si le client ne revient pas sur l'appli.
 //   4. Paiement confirmé -> réservations 'payé', écritures comptables, partenaire prévenu.
-//   Une réservation par carte non payée au bout de 2 h est annulée (place libérée).
+//   Une réservation Moneroo non payée au bout de 2 h est annulée (place libérée).
 //
 // Variables Railway :
 //   MONEROO_SECRET_KEY       clé secrète Moneroo (clé de test pour les essais, clé live pour les vrais paiements)
 //   MONEROO_WEBHOOK_SECRET   secret du webhook créé dans le tableau de bord Moneroo (URL : https://app.taamasira.com/webhooks/moneroo)
 //   MONEROO_FALLBACK_EMAIL   e-mail envoyé à Moneroo si le client n'en a pas (défaut paiements@taamasira.com)
-//   MONEROO_METHODS          méthodes Moneroo proposées (défaut card_xof ; « all » = toutes, pour les essais)
+//   MONEROO_METHODS          méthodes Moneroo actives (défaut card_xof ; card_xof,orange_ml,moov_ml pour ajouter
+//                            Orange Money et Moov ; « all » = toutes, pour les essais)
 //   PUBLIC_APP_URL           adresse de l'appli client (défaut https://app.taamasira.com/app/)
 const express = require('express');
 const jwt = require('jsonwebtoken');
@@ -20,17 +24,13 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { notifyPartner } = require('../utils/push');
 const adminEvents = require('../adminEvents');
+const { monerooMethodsFor, monerooLabel, monerooAppMethods } = require('../utils/moneroo');
 
 const API = 'https://api.moneroo.io/v1';
 const STALE_HOURS = 2;
 
 function secret() { return String(process.env.MONEROO_SECRET_KEY || '').trim(); }
 function isEnabled() { return Boolean(secret()); }
-// Méthodes proposées sur la page Moneroo : carte XOF par défaut. MONEROO_METHODS=all pour tout laisser (utile en mode test).
-function methods() {
-  const v = String(process.env.MONEROO_METHODS || 'card_xof').trim();
-  return v.toLowerCase() === 'all' ? null : v.split(',').map((x) => x.trim()).filter(Boolean);
-}
 
 async function moneroo(method, path, body) {
   const res = await fetch(API + path, {
@@ -55,12 +55,12 @@ function requireAuth(req, res, next) {
 
 const dueOf = (b) => Number(b.price_fcfa || 0) + Number((b.options && b.options.activation_fee_fcfa) || 0);
 
-// Réservations par carte jamais payées : annulées au bout de 2 h pour libérer la place
+// Réservations Moneroo jamais payées : annulées au bout de 2 h pour libérer la place
 async function cancelStale() {
   try {
     const { rows } = await pool.query(
       `UPDATE bookings SET status='Annulé', payment_status='échoué', cancelled_at=now()
-       WHERE payment_method='card' AND payment_status='en_attente' AND status='En attente' AND created_at < now() - interval '${STALE_HOURS} hours'
+       WHERE payment_provider='moneroo' AND payment_status='en_attente' AND status='En attente' AND created_at < now() - interval '${STALE_HOURS} hours'
        RETURNING id, reference`);
     rows.forEach((b) => adminEvents.emit('booking', { id: b.id, reference: b.reference, status: 'Annulé' }));
   } catch (e) { console.error('carte (annulation des impayés):', e.message); }
@@ -101,7 +101,7 @@ async function settle(paymentId) {
            options = COALESCE(options::jsonb,'{}'::jsonb) || '{"card_status":"payé"}'::jsonb
          WHERE id=$1`, [b.id, paymentId + (rows.length > 1 ? ':' + b.reference : '')]);
       await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,$2,'booking_paid',$3,$4)`,
-        [b.id, b.partner_id, b.price_fcfa, `Réservation ${b.reference} (carte)`]);
+        [b.id, b.partner_id, b.price_fcfa, `Réservation ${b.reference} (${monerooLabel(b.payment_method)})`]);
       const fee = Number((b.options && b.options.activation_fee_fcfa) || 0);
       if (fee > 0) {
         await client.query(`INSERT INTO financial_ledger (booking_id,partner_id,kind,amount_fcfa,description) VALUES ($1,NULL,'activation_fee',$2,$3)`,
@@ -123,8 +123,11 @@ async function settle(paymentId) {
 
 const pub = express.Router();
 
+// Moyens de l'appli payés sur la page Moneroo (l'écran de paiement adapte ses textes)
+pub.get('/methods', (req, res) => res.json({ moneroo: isEnabled() ? monerooAppMethods() : [] }));
+
 pub.post('/card/start', requireAuth, async (req, res) => {
-  if (!isEnabled()) return res.status(503).json({ error: "Le paiement par carte n'est pas encore activé." });
+  if (!isEnabled()) return res.status(503).json({ error: "Le paiement en ligne n'est pas encore activé." });
   const refs = (Array.isArray(req.body && req.body.references) ? req.body.references : []).map(String).filter((r) => /^TM-[A-F0-9]{10}$/.test(r)).slice(0, 4);
   if (!refs.length) return res.status(400).json({ error: 'Réservation manquante' });
   try {
@@ -132,7 +135,7 @@ pub.post('/card/start', requireAuth, async (req, res) => {
     const { rows } = await pool.query(
       `SELECT b.*, u.email AS user_email, u.full_name AS user_name, u.phone AS user_phone, l.title AS listing_title
        FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN users u ON u.id=b.user_id
-       WHERE b.user_id=$1 AND b.reference = ANY($2) AND b.payment_method='card' AND b.payment_status='en_attente' AND b.status='En attente'
+       WHERE b.user_id=$1 AND b.reference = ANY($2) AND b.payment_provider='moneroo' AND b.payment_status='en_attente' AND b.status='En attente'
        ORDER BY b.created_at`, [req.user.userId, refs]);
     if (!rows.length) return res.status(409).json({ error: 'Rien à payer : réservation déjà payée, annulée ou introuvable.' });
     const amount = rows.reduce((s, b) => s + dueOf(b), 0);
@@ -152,15 +155,16 @@ pub.post('/card/start', requireAuth, async (req, res) => {
         phone: String(first.contact_phone || first.user_phone || '').replace(/[^\d+]/g, '') || undefined,
       },
       metadata: { references: rows.map((b) => b.reference).join(','), user_id: String(req.user.userId) },
-      ...(methods() ? { methods: methods() } : {}),
+      // Seulement le moyen choisi dans l'appli (ex. Orange Money), pour ne pas reproposer le choix
+      ...(monerooMethodsFor(first.payment_method) ? { methods: monerooMethodsFor(first.payment_method) } : {}),
     });
     await pool.query(
       `UPDATE bookings SET options = COALESCE(options::jsonb,'{}'::jsonb) || jsonb_build_object('card_payment_id', $2::text, 'card_status', 'en cours') WHERE id = ANY($1::uuid[])`,
       [rows.map((b) => b.id), payment.id]);
     return res.json({ checkout_url: payment.checkout_url, amount, references: rows.map((b) => b.reference) });
   } catch (err) {
-    console.error('carte start:', err.message);
-    return res.status(502).json({ error: 'La page de paiement par carte est momentanément indisponible. Réessayez ou payez par Mobile Money.' });
+    console.error('moneroo start:', err.message);
+    return res.status(502).json({ error: 'La page de paiement est momentanément indisponible. Réessayez dans un instant.' });
   }
 });
 

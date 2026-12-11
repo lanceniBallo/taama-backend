@@ -2986,6 +2986,14 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
   ];
   const SUBS = { orange: "Validation par votre code secret Orange Money", moov: "Validation par votre code secret Moov Money", wave: "Validation dans l'application Wave", card: "Visa, Mastercard · page de paiement sécurisée" };
   const isCard = method === "card";
+  // Orange Money / Moov : payés sur la page sécurisée Moneroo quand le serveur les a activés
+  const [monerooMethods, setMonerooMethods] = useState(["card"]);
+  useEffect(() => {
+    let off = false;
+    apiCall("/payments/methods").then((r) => { if (!off && r && Array.isArray(r.moneroo)) setMonerooMethods(r.moneroo.concat("card")); }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+  const viaMoneroo = isCard || monerooMethods.includes(method);
   const current = methods.find((m) => m.id === method) || methods[0];
   const [waiting, setWaiting] = useState(false);
 
@@ -3054,10 +3062,12 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
         </div>
       </div>
 
-        {isCard ? (
+        {viaMoneroo ? (
           <div className="px-5 mt-4">
             <div className="rounded-xl p-3 text-xs leading-relaxed" style={{ background: "#FFFFFF14", color: "#FFFFFFcc" }}>
-              🔒 Vous allez être redirigé vers la page sécurisée de notre partenaire de paiement Moneroo pour saisir votre carte. Taama Sira ne voit jamais votre numéro de carte.
+              {isCard
+                ? "🔒 Vous allez être redirigé vers la page sécurisée de notre partenaire de paiement Moneroo pour saisir votre carte. Taama Sira ne voit jamais votre numéro de carte."
+                : `🔒 Vous allez être redirigé vers la page sécurisée de notre partenaire de paiement Moneroo pour payer avec ${current.label}. Vous y saisirez le numéro qui paie, puis vous validerez avec votre code secret.`}
             </div>
           </div>
         ) : (
@@ -3120,16 +3130,16 @@ function Checkout({ item, back, onPay, user, activationFee = 0 }) {
         </button>
       </div>
 
-      {waiting && isCard && (
+      {waiting && viaMoneroo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "#0B1526ee" }}>
           <div className="w-full max-w-sm rounded-3xl px-6 py-8 flex flex-col items-center text-center gap-3" style={{ background: "#1B2A4A" }}>
-            <div className="w-20 h-20 rounded-full flex items-center justify-center pay-pulse text-4xl" style={{ background: "#2D3FA8" }}>💳</div>
+            <div className="w-20 h-20 rounded-full flex items-center justify-center pay-pulse text-4xl" style={{ background: isCard ? "#2D3FA8" : (current.color || "#2D3FA8") }}>{isCard ? "💳" : "🔒"}</div>
             <div className="text-xl text-white" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>Ouverture du paiement sécurisé…</div>
-            <div className="text-sm leading-relaxed" style={{ color: "#C9D1E0" }}>Vous allez saisir votre carte sur la page Moneroo, puis revenir automatiquement sur Taama Sira.</div>
+            <div className="text-sm leading-relaxed" style={{ color: "#C9D1E0" }}>{isCard ? "Vous allez saisir votre carte sur la page Moneroo, puis revenir automatiquement sur Taama Sira." : `Vous allez payer avec ${current.label} sur la page Moneroo, puis revenir automatiquement sur Taama Sira.`}</div>
           </div>
         </div>
       )}
-      {waiting && !isCard && (
+      {waiting && !viaMoneroo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-5" style={{ background: "#0B1526ee" }}>
           <div className="w-full max-w-sm rounded-3xl px-6 py-8 flex flex-col items-center text-center gap-3" style={{ background: "#1B2A4A" }}>
             <div className="w-20 h-20 rounded-full flex items-center justify-center pay-pulse" style={{ background: current.color || (method === "orange" ? "#C25400" : "#0057A0") }}>
@@ -3511,8 +3521,10 @@ function bookingIsDone(b) {
 }
 
 function BookingRow({ b, onReceipt, onReview, onRefund, onPayCard }) {
-  const cardDue = b.paymentMethod === "card" && b.paymentStatus === "en_attente" && b.status === "En attente";
-  const paymentDue = b.paymentMethod !== "card" && b.paymentStatus === "en_attente" && b.status === "En attente"; // Mobile Money pas encore reçu
+  const onlinePay = b.paymentMethod === "card" || b.paymentProvider === "moneroo"; // payé sur la page Moneroo
+  const cardDue = onlinePay && b.paymentStatus === "en_attente" && b.status === "En attente";
+  const paymentDue = !onlinePay && b.paymentStatus === "en_attente" && b.status === "En attente"; // Mobile Money pas encore reçu
+  const payLabel = b.paymentMethod === "orange" ? "Orange Money" : b.paymentMethod === "moov" ? "Moov Money" : "carte";
   const dfl = b.options && b.options.duffel; // billet en ligne (Duffel)
   const canRefund = onRefund && !dfl && (b.status === "En attente" || b.status === "Confirmé") && !b.boardedAt && !b.refundRequestedAt && b.paymentStatus === "payé";
   const dueText = b.refundDueAt ? new Date(b.refundDueAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -3544,7 +3556,7 @@ function BookingRow({ b, onReceipt, onReview, onRefund, onPayCard }) {
         <span className="text-[12px] font-semibold px-3 py-1 rounded-full shrink-0" style={{ background: pill.bg, color: pill.color }}>{pill.text}</span>
       </div>
       {b.rescheduled && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
-      {cardDue && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>💳 Paiement par carte non terminé — la place est gardée 2 h</div>}
+      {cardDue && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>💳 Paiement par {payLabel} non terminé — la place est gardée 2 h</div>}
       {paymentDue && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>⏳ Paiement pas encore reçu : la réservation sera transmise au partenaire dès sa confirmation</div>}
       {dfl && (dfl.booking_reference
         ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#2F7A4F" }}>✈️ Billet émis · PNR <b>{dfl.booking_reference}</b>{dfl.tickets && dfl.tickets[0] ? " · e-ticket " + dfl.tickets[0] : ""}</div>
@@ -3560,7 +3572,7 @@ function BookingRow({ b, onReceipt, onReview, onRefund, onPayCard }) {
         <span className="text-[16px] font-bold">{kFCFA(b.price)} FCFA</span>
         <div className="flex items-center gap-3">
           {cardDue && onPayCard && (
-            <button onClick={(e) => { e.stopPropagation(); onPayCard(b); }} className="text-[12px] font-semibold px-3 py-1.5 rounded-full text-white" style={{ background: "#2D3FA8" }}>💳 Payer par carte</button>
+            <button onClick={(e) => { e.stopPropagation(); onPayCard(b); }} className="text-[12px] font-semibold px-3 py-1.5 rounded-full text-white" style={{ background: "#2D3FA8" }}>💳 Payer par {payLabel}</button>
           )}
           {canRefund && (
             <button onClick={(e) => { e.stopPropagation(); onRefund(b); }} className="text-[12px] font-semibold" style={{ color: "#A63D2F" }}>Rembourser</button>
@@ -3715,6 +3727,7 @@ function TaamaApp() {
           rescheduled: !!(b.options && b.options.rescheduled_at),
           paymentStatus: b.payment_status,
           paymentMethod: b.payment_method,
+          paymentProvider: b.payment_provider,
           refundRequestedAt: (b.options && b.options.refund_requested_at) || null,
           refundDueAt: (b.options && b.options.refund_due_at) || null,
           refundStatus: b.refund_status || null,
@@ -3841,7 +3854,7 @@ function TaamaApp() {
     return () => { off = true; };
   }, [cardReturn && cardReturn.status, token]);
   const payByCard = async (b) => {
-    try { await startCardPayment([b.reference]); } catch (e) { alert(e.message || "Paiement par carte indisponible pour le moment."); }
+    try { await startCardPayment([b.reference]); } catch (e) { alert(e.message || "Paiement en ligne indisponible pour le moment."); }
   };
 
   // Crée la réservation réelle, liée à l'offre déjà validée et à l'utilisateur connecté.
@@ -3883,7 +3896,7 @@ function TaamaApp() {
           alert("L'aller est réservé (" + booking.reference + "), mais le retour n'a pas pu être réservé : " + (e.message || "réessayez depuis Billets."));
         }
       }
-      if (method === "card") return startCardPayment(madeRefs);
+      if (method === "card" || booking.payment_provider === "moneroo") return startCardPayment(madeRefs);
       setLastReference(booking.reference);
       setLastPaid(booking.payment_status === "payé");
       setFinalTotal(Number(booking.price_fcfa) + (checkoutItem.returnLeg ? Number(checkoutItem.returnLeg.priceRaw || 0) : 0));
@@ -3952,7 +3965,7 @@ function TaamaApp() {
       }
     }
 
-    if (method === "card") return startCardPayment(madeRefs);
+    if (method === "card" || booking.payment_provider === "moneroo") return startCardPayment(madeRefs);
 
     // Journal local pour l'interface : le montant définitif de la commission doit être recalculé côté serveur.
     try {
@@ -4154,13 +4167,13 @@ function TaamaApp() {
                   {cardReturn.status === "success" ? "✓" : cardReturn.status === "failed" ? "✕" : "💳"}
                 </div>
                 <div className="text-xl text-white" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700 }}>
-                  {cardReturn.status === "checking" ? "Vérification du paiement…" : cardReturn.status === "success" ? "Paiement par carte reçu" : cardReturn.status === "failed" ? "Paiement non abouti" : "Paiement en cours de confirmation"}
+                  {cardReturn.status === "checking" ? "Vérification du paiement…" : cardReturn.status === "success" ? "Paiement reçu" : cardReturn.status === "failed" ? "Paiement non abouti" : "Paiement en cours de confirmation"}
                 </div>
                 <div className="text-sm leading-relaxed" style={{ color: "#C9D1E0" }}>
-                  {cardReturn.status === "checking" ? "Un instant, nous confirmons votre paiement auprès de la banque."
+                  {cardReturn.status === "checking" ? "Un instant, nous confirmons votre paiement."
                     : cardReturn.status === "success" ? `Réservation ${cardReturn.ref} payée. Vous serez prévenu dès sa validation.`
-                    : cardReturn.status === "failed" ? "Votre carte n'a pas été débitée. Vous pouvez réessayer depuis « Mes réservations » (la place est gardée 2 h) ou payer par Mobile Money."
-                    : "La banque n'a pas encore confirmé. Votre réservation se mettra à jour toute seule dans « Mes réservations »."}
+                    : cardReturn.status === "failed" ? "Aucun montant n'a été débité. Vous pouvez réessayer depuis « Mes réservations » (la place est gardée 2 h)."
+                    : "Le paiement n'est pas encore confirmé. Votre réservation se mettra à jour toute seule dans « Mes réservations »."}
                 </div>
                 {cardReturn.status !== "checking" && (
                   <button onClick={() => { setCardReturn(null); if (token) setScreen("mybookings"); }} className="ts-cta w-full py-3 mt-2">

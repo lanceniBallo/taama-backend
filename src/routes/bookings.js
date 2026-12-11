@@ -9,6 +9,7 @@ const { ensureFeatureTables } = require('../utils/features');
 const adminEvents = require('../adminEvents');
 const activationFee = require('../utils/activationFee');
 const { simulatedPaymentsAllowed, recordConfirmedPayment } = require('../utils/payments');
+const { viaMoneroo } = require('../utils/moneroo');
 
 const router = express.Router();
 
@@ -56,8 +57,9 @@ router.post('/', requireAuth, async(req,res)=>{
       price=perHour*hours;
     }
     const {rate,commission,partnerAmount}=splitAmount(price,listing.type,await getLiveCommissionRate(listing.type));
-    // Carte bancaire : la réservation attend la confirmation de Moneroo (voir routes/cardPayments.js)
-    const isCard=payment_method==='card';
+    // Carte bancaire (et Orange Money / Moov si activés dans MONEROO_METHODS) : la réservation attend
+    // la confirmation de Moneroo (voir routes/cardPayments.js et utils/moneroo.js)
+    const isCard=viaMoneroo(payment_method);
     // Mobile Money / autres moyens : la réservation reste « en attente de paiement » jusqu'à la
     // confirmation réelle (webhook PATCH /bookings/:id/confirm ou admin). Plus de « payé » automatique.
     const paidNow=!isCard&&simulatedPaymentsAllowed();
