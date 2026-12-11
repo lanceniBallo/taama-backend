@@ -1047,10 +1047,23 @@ function rvRender() {
         <td>${esc(b.partner_name || "—")}</td>
         <td>${formatFCFA(b.price_fcfa)}</td>
         <td>${commissionOf(b) != null ? formatFCFA(commissionOf(b)) : "—"}</td>
-        <td><span class="${STATUS_PILLS[b.status] || "pill"}">${esc(b.status || "—")}</span></td>
+        <td><span class="${STATUS_PILLS[b.status] || "pill"}">${esc(b.status || "—")}</span>${b.payment_status === "en_attente" && b.status === "En attente" && b.payment_method !== "card"
+          ? `<div style="font-size:11px;opacity:.7;margin-top:4px">Paiement pas encore reçu</div><button class="row-action" style="width:auto;min-width:0;padding:0 10px;margin-top:4px;white-space:nowrap" data-mark-paid="${esc(b.id)}" data-ref="${esc(b.reference || "")}" data-amount="${esc(formatFCFA(b.price_fcfa))}">✓ Paiement reçu</button>`
+          : ""}</td>
       </tr>`).join("");
   }).join("");
 }
+
+// Confirmation manuelle d'un paiement réellement reçu (Mobile Money vérifié à la main, espèces...)
+document.getElementById("bookingsTableBody").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-mark-paid]");
+  if (!btn) return;
+  if (!confirm(`Confirmer que tu as bien reçu ${btn.dataset.amount} pour la réservation ${btn.dataset.ref} ? Le partenaire sera prévenu.`)) return;
+  btn.disabled = true;
+  try { await adminFetch(`/admin/bookings/${btn.dataset.markPaid}/payment`, { method: "PUT", body: JSON.stringify({ payment_status: "payé" }) }); }
+  catch (err) { alert(err.message || "Erreur lors de la confirmation du paiement."); }
+  loadBookings();
+});
 
 const DUFFEL_PILLS = { "à émettre": ["wait pill", "À émettre"], "en cours": ["wait pill", "Émission…"], "émis": ["pill", "Émis"] };
 async function loadDuffel() {

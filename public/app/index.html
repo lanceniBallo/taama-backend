@@ -3166,7 +3166,7 @@ function NotifyButton() {
   );
 }
 
-function Confirmation({ item, reference, passenger, contact, total, goHome, pending, partnerName, openBookings, backLabel }) {
+function Confirmation({ item, reference, passenger, contact, total, goHome, pending, paid = true, partnerName, openBookings, backLabel }) {
   const isFlight = item.mode === "vol";
   const isBus = item.mode === "bus";
   const isHotel = item.mode === "hotel";
@@ -3223,11 +3223,17 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
     return (
       <div className="pb-8 px-5 pt-10 flex flex-col items-center text-center">
         <div className="w-16 h-16 rounded-full flex items-center justify-center text-3xl mb-4" style={{ background: "#C08A3E22" }}>⏳</div>
-        <div className="text-xl" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>Paiement reçu</div>
-        <p className="text-sm mt-2" style={{ color: "#FFFFFFb3" }}>
-          Votre demande a été envoyée {partnerName ? <>à <b style={{ color: "#E8CD7A" }}>{partnerName}</b></> : "au partenaire"}.
-          {isTaxi ? " Le chauffeur doit confirmer la course." : " Il doit maintenant la valider."}
-        </p>
+        <div className="text-xl" style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, color: "#FFFFFF" }}>{paid ? "Paiement reçu" : "Réservation enregistrée"}</div>
+        {paid ? (
+          <p className="text-sm mt-2" style={{ color: "#FFFFFFb3" }}>
+            Votre demande a été envoyée {partnerName ? <>à <b style={{ color: "#E8CD7A" }}>{partnerName}</b></> : "au partenaire"}.
+            {isTaxi ? " Le chauffeur doit confirmer la course." : " Il doit maintenant la valider."}
+          </p>
+        ) : (
+          <p className="text-sm mt-2" style={{ color: "#FFFFFFb3" }}>
+            Votre paiement n'est pas encore confirmé. Dès qu'il sera reçu, votre demande sera transmise {partnerName ? <>à <b style={{ color: "#E8CD7A" }}>{partnerName}</b></> : "au partenaire"} pour validation.
+          </p>
+        )}
         <div className="w-full bg-white rounded-xl p-4 border border-black/5 mt-6 text-left">
           <div className="flex items-center gap-3 pb-3 border-b border-black/5">
             <span className="text-xl">{item.icon}</span>
@@ -3241,12 +3247,12 @@ function Confirmation({ item, reference, passenger, contact, total, goHome, pend
             <span className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: item.accent }}>{reference}</span>
           </div>
           <div className="flex items-center justify-between pt-2">
-            <span className="text-xs uppercase tracking-wide text-black/40">Montant payé</span>
+            <span className="text-xs uppercase tracking-wide text-black/40">{paid ? "Montant payé" : "Montant à payer"}</span>
             <span className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: item.accent }}>{amount}</span>
           </div>
           <div className="flex items-center justify-between pt-2">
             <span className="text-xs uppercase tracking-wide text-black/40">Statut</span>
-            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: "#C08A3E1a", color: "#C08A3E" }}>… En attente de validation</span>
+            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: "#C08A3E1a", color: "#C08A3E" }}>{paid ? "… En attente de validation" : "… En attente de paiement"}</span>
           </div>
         </div>
         <div className="w-full rounded-xl p-4 mt-4 text-left" style={{ background: "#C08A3E1a" }}>
@@ -3506,6 +3512,7 @@ function bookingIsDone(b) {
 
 function BookingRow({ b, onReceipt, onReview, onRefund, onPayCard }) {
   const cardDue = b.paymentMethod === "card" && b.paymentStatus === "en_attente" && b.status === "En attente";
+  const paymentDue = b.paymentMethod !== "card" && b.paymentStatus === "en_attente" && b.status === "En attente"; // Mobile Money pas encore reçu
   const dfl = b.options && b.options.duffel; // billet en ligne (Duffel)
   const canRefund = onRefund && !dfl && (b.status === "En attente" || b.status === "Confirmé") && !b.boardedAt && !b.refundRequestedAt && b.paymentStatus === "payé";
   const dueText = b.refundDueAt ? new Date(b.refundDueAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
@@ -3538,6 +3545,7 @@ function BookingRow({ b, onReceipt, onReview, onRefund, onPayCard }) {
       </div>
       {b.rescheduled && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>🗓️ Voyage reprogrammé par la compagnie</div>}
       {cardDue && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>💳 Paiement par carte non terminé — la place est gardée 2 h</div>}
+      {paymentDue && <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>⏳ Paiement pas encore reçu : la réservation sera transmise au partenaire dès sa confirmation</div>}
       {dfl && (dfl.booking_reference
         ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#2F7A4F" }}>✈️ Billet émis · PNR <b>{dfl.booking_reference}</b>{dfl.tickets && dfl.tickets[0] ? " · e-ticket " + dfl.tickets[0] : ""}</div>
         : b.status === "En attente" ? <div className="text-[12px] mt-2 font-semibold" style={{ color: "#8A4B00" }}>✈️ Billet en cours d'émission par Taama Sira</div> : null)}
@@ -3656,6 +3664,7 @@ function TaamaApp() {
   const [detailItem, setDetailItem] = useState(null);
   const [detailOrigin, setDetailOrigin] = useState("home");
   const [lastReference, setLastReference] = useState(null);
+  const [lastPaid, setLastPaid] = useState(true); // false : réservation enregistrée mais paiement pas encore reçu
   const [bookings, setBookings] = useState([]);
   const [receipt, setReceipt] = useState(null); // réservation validée dont on affiche le reçu
   const [notice, setNotice] = useState(null);   // bandeau « réservation validée »
@@ -3876,6 +3885,7 @@ function TaamaApp() {
       }
       if (method === "card") return startCardPayment(madeRefs);
       setLastReference(booking.reference);
+      setLastPaid(booking.payment_status === "payé");
       setFinalTotal(Number(booking.price_fcfa) + (checkoutItem.returnLeg ? Number(checkoutItem.returnLeg.priceRaw || 0) : 0));
       await loadBookings(token);
       setScreen("confirmation");
@@ -3952,6 +3962,7 @@ function TaamaApp() {
     } catch (_) {}
 
     setLastReference(booking.reference);
+    setLastPaid(booking.payment_status === "payé");
     const feePaid = Number((booking.options && booking.options.activation_fee_fcfa) || 0);
     if (feePaid > 0) setFinalTotal((finalTotal || checkoutItem.priceRaw || parsePriceFcfa(checkoutItem.price)) + feePaid);
     await loadBookings(token);
@@ -4086,6 +4097,7 @@ function TaamaApp() {
         total={finalTotal}
         goHome={goHome}
         pending={!(checkoutItem.mode === "taxi" && !checkoutItem.id)}
+        paid={lastPaid}
         partnerName={checkoutItem.agency}
         openBookings={() => setScreen("mybookings")}
       />

@@ -1,6 +1,6 @@
 // Taama — retraits côté partenaire.
 // Utilise la même table "withdrawals" que l'admin (Finances > Demandes de retrait),
-// et le même calcul de solde que l'admin (réservations confirmées − commission Taama).
+// et le même calcul de solde que l'admin (réservations confirmées ET payées − commission Taama).
 const express = require('express');
 const pool = require('../db');
 const requirePartner = require('../middleware/requirePartner');
@@ -33,7 +33,7 @@ async function balanceOf(db, partnerId) {
       FROM bookings b
       JOIN listings l ON l.id = b.listing_id
       LEFT JOIN commission_rates cr ON cr.type = l.type
-      WHERE b.status = 'Confirmé' AND l.partner_id = $1
+      WHERE b.status = 'Confirmé' AND b.payment_status = 'payé' AND l.partner_id = $1
     )
     SELECT
       (SELECT COALESCE(SUM(price_fcfa - commission_fcfa), 0) FROM revenue)::int AS total_reversable,

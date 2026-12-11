@@ -40,7 +40,7 @@ const REVENUE_CTE = `
     FROM bookings b
     JOIN listings l ON l.id = b.listing_id
     LEFT JOIN commission_rates cr ON cr.type = l.type
-    WHERE b.status = 'Confirmé'
+    WHERE b.status = 'Confirmé' AND b.payment_status = 'payé'
   )
 `;
 
