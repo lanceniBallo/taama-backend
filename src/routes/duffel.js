@@ -19,6 +19,7 @@ const { getLiveCommissionRate } = require('../utils/finance');
 const { notifyUser } = require('../utils/userPush');
 const adminEvents = require('../adminEvents');
 const { simulatedPaymentsAllowed } = require('../utils/payments');
+const { viaMoneroo } = require('../utils/moneroo');
 
 const API = 'https://api.duffel.com';
 const EUR_XOF = 655.957; // parité fixe
@@ -252,7 +253,7 @@ pub.post('/book', requireAuth, async (req, res) => {
     status: 'à émettre',
     test: isTestMode(),
   };
-  const isCard = b.payment_method === 'card'; // payé ensuite sur la page Moneroo
+  const isCard = viaMoneroo(b.payment_method); // payé ensuite sur la page Moneroo (carte, et Orange Money / Moov si activés)
   // Payé seulement quand l'argent est reçu (carte, webhook Mobile Money ou admin) : jamais de billet émis sans paiement
   const paidNow = !isCard && simulatedPaymentsAllowed();
   const subtitle = `${fromLabel || seg0.origin.iata_code} → ${toLabel || segN.destination.iata_code} · ${item.flightNo}`;
