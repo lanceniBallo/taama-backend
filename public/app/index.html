@@ -668,6 +668,15 @@ function ModuleCard({ emoji, label, sub, color, onClick }) {
   );
 }
 
+// Même règle que le serveur : 8 chiffres maliens, ou un numéro international complet
+function normPhone(v) {
+  let d = String(v || "").replace(/[^\d+]/g, "");
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  if (!d.startsWith("+")) d = /^\d{8}$/.test(d) ? "+223" + d : "+" + d;
+  return /^\+\d{8,15}$/.test(d) ? d : null;
+}
+const PHONE_HINT = "Numéro de téléphone invalide. Exemple : 70 00 00 00 ou +223 70 00 00 00.";
+
 function Field({ emoji, label, children }) {
   return (
     <div className="bg-white rounded-xl px-4 py-3 flex items-center gap-3 overflow-hidden ts-field">
@@ -2715,10 +2724,17 @@ function VehicleContract({ item, back, onNext }) {
   );
 }
 
-function BusPassengerForm({ item, back, onNext }) {
-  const [p, setP] = useState({ nom: "", prenoms: "", telephone: "" });
-  const set = (k) => (e) => setP({ ...p, [k]: e.target.value });
+function BusPassengerForm({ item, back, onNext, defaults }) {
+  const [p, setP] = useState({ nom: "", prenoms: "", telephone: (defaults && defaults.telephone) || "" });
+  const [phoneError, setPhoneError] = useState(null);
+  const set = (k) => (e) => { setP({ ...p, [k]: e.target.value }); if (k === "telephone") setPhoneError(null); };
   const canNext = p.nom && p.prenoms && p.telephone;
+  const next = () => {
+    if (!canNext) return;
+    const tel = normPhone(p.telephone);
+    if (!tel) return setPhoneError(PHONE_HINT);
+    onNext({ ...p, telephone: tel });
+  };
 
   return (
     <div className="pb-8">
@@ -2733,8 +2749,9 @@ function BusPassengerForm({ item, back, onNext }) {
           <Field emoji="👤" label="Prénom(s)"><input value={p.prenoms} onChange={set("prenoms")} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
           <Field emoji="📱" label="Numéro de téléphone"><input value={p.telephone} onChange={set("telephone")} placeholder="+223 70 00 00 00" className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
         </div>
+        {phoneError && <div className="text-xs mt-3" style={{ color: "#E5484D" }}>{phoneError}</div>}
         <button
-          onClick={() => canNext && onNext(p)}
+          onClick={next}
           disabled={!canNext}
           className="ts-cta w-full py-3.5 mt-6"
           style={{ opacity: canNext ? 1 : 0.5 }}
@@ -2800,10 +2817,17 @@ function PassengerForm({ item, back, onNext }) {
   );
 }
 
-function ContactForm({ item, back, onNext }) {
-  const [c, setC] = useState({ nomComplet: "", telephone: "", whatsapp: "", email: "", pays: "Mali" });
-  const set = (k) => (e) => setC({ ...c, [k]: e.target.value });
+function ContactForm({ item, back, onNext, defaults }) {
+  const [c, setC] = useState({ nomComplet: (defaults && defaults.nomComplet) || "", telephone: (defaults && defaults.telephone) || "", whatsapp: "", email: "", pays: "Mali" });
+  const [phoneError, setPhoneError] = useState(null);
+  const set = (k) => (e) => { setC({ ...c, [k]: e.target.value }); if (k === "telephone") setPhoneError(null); };
   const canNext = c.nomComplet && c.telephone;
+  const next = () => {
+    if (!canNext) return;
+    const tel = normPhone(c.telephone);
+    if (!tel) return setPhoneError(PHONE_HINT);
+    onNext({ ...c, telephone: tel });
+  };
 
   return (
     <div className="pb-8">
@@ -2819,8 +2843,9 @@ function ContactForm({ item, back, onNext }) {
           <Field emoji="✉️" label="E-mail"><input value={c.email} onChange={set("email")} placeholder="vous@email.com" className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
           <Field emoji="🌍" label="Pays de résidence"><input value={c.pays} onChange={set("pays")} className="w-full text-sm outline-none bg-transparent" style={{ color: "#1B2A4A" }} /></Field>
         </div>
+        {phoneError && <div className="text-xs mt-3" style={{ color: "#E5484D" }}>{phoneError}</div>}
         <button
-          onClick={() => canNext && onNext(c)}
+          onClick={next}
           disabled={!canNext}
           className="ts-cta w-full py-3.5 mt-6"
           style={{ opacity: canNext ? 1 : 0.5 }}
@@ -4053,6 +4078,7 @@ function TaamaApp() {
     buspassenger: checkoutItem && (
       <BusPassengerForm
         item={checkoutItem}
+        defaults={user ? { telephone: user.phone || "" } : null}
         back={() => setScreen(checkoutItem.mode === "hotel" ? "hotels" : checkoutItem.mode === "vehicle" ? "contract" : checkoutItem.mode === "taxi" ? "taxi" : "tickets")}
         onNext={(p) => {
           setPassengerInfo({ nom: p.nom, prenoms: p.prenoms });
@@ -4071,6 +4097,7 @@ function TaamaApp() {
     contact: checkoutItem && (
       <ContactForm
         item={checkoutItem}
+        defaults={user ? { nomComplet: [user.prenoms, user.nom].filter(Boolean).join(" "), telephone: user.phone || "" } : null}
         back={() => setScreen("passenger")}
         onNext={(c) => { setContactInfo(c); if (checkoutItem.source === "duffel") { setTripOptionsState({}); setScreen("recap"); } else setScreen("options"); }}
       />
