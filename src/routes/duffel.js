@@ -221,7 +221,7 @@ pub.post('/book', requireAuth, async (req, res) => {
   if (!given || !family) return res.status(400).json({ error: 'Nom et prénom du passager requis' });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(p.naissance || ''))) return res.status(400).json({ error: 'Date de naissance du passager requise' });
   const phone = e164(c.telephone);
-  if (!phone) return res.status(400).json({ error: 'Numéro de téléphone invalide (ex. +223 70 00 00 00)' });
+  if (!phone) return res.status(400).json({ error: 'Le numéro de téléphone des coordonnées est invalide (ex. +223 70 00 00 00). Revenez à l\'étape Coordonnées pour le corriger.' });
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '').trim()) ? String(c.email).trim() : null;
 
   let offer;
