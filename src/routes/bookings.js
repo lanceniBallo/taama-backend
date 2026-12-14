@@ -8,6 +8,7 @@ const { notifyPartner } = require('../utils/push');
 const { ensureFeatureTables } = require('../utils/features');
 const adminEvents = require('../adminEvents');
 const activationFee = require('../utils/activationFee');
+const { paidOnline } = require('./cardPayments');
 
 const router = express.Router();
 
@@ -56,7 +57,7 @@ router.post('/', requireAuth, async(req,res)=>{
     }
     const {rate,commission,partnerAmount}=splitAmount(price,listing.type,await getLiveCommissionRate(listing.type));
     // Carte bancaire : la réservation attend la confirmation de Moneroo (voir routes/cardPayments.js)
-    const isCard=payment_method==='card';
+    const isCard=paidOnline(payment_method); // carte, ou Orange/Moov via Moneroo : payé après confirmation
     const client=await pool.connect();
     try{
       await client.query('BEGIN');

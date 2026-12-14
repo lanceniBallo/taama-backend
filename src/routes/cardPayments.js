@@ -12,7 +12,7 @@
 //   MONEROO_SECRET_KEY       clé secrète Moneroo (clé de test pour les essais, clé live pour les vrais paiements)
 //   MONEROO_WEBHOOK_SECRET   secret du webhook créé dans le tableau de bord Moneroo (URL : https://app.taamasira.com/webhooks/moneroo)
 //   MONEROO_FALLBACK_EMAIL   e-mail envoyé à Moneroo si le client n'en a pas (défaut paiements@taamasira.com)
-//   MONEROO_METHODS          méthodes Moneroo proposées (défaut card_xof ; « all » = toutes, pour les essais)
+//   MONEROO_METHODS          « all » = toutes les méthodes sur la page Moneroo (pour les essais)
 //   PUBLIC_APP_URL           adresse de l'appli client (défaut https://app.taamasira.com/app/)
 const express = require('express');
 const jwt = require('jsonwebtoken');
@@ -26,10 +26,15 @@ const STALE_HOURS = 2;
 
 function secret() { return String(process.env.MONEROO_SECRET_KEY || '').trim(); }
 function isEnabled() { return Boolean(secret()); }
-// Méthodes proposées sur la page Moneroo : carte XOF par défaut. MONEROO_METHODS=all pour tout laisser (utile en mode test).
-function methods() {
-  const v = String(process.env.MONEROO_METHODS || 'card_xof').trim();
-  return v.toLowerCase() === 'all' ? null : v.split(',').map((x) => x.trim()).filter(Boolean);
+// Moyens payés via Moneroo. Orange Money et Moov : le client reçoit la demande sur son téléphone et tape seulement son code secret.
+const MONEROO_METHOD = { card: 'card_xof', orange: 'orange_ml', moov: 'moov_ml' };
+const ONLINE_METHODS = Object.keys(MONEROO_METHOD);
+// La carte passe toujours par Moneroo ; Orange/Moov seulement quand la clé Moneroo est configurée (sinon ancien fonctionnement)
+function paidOnline(method) { return method === 'card' || (isEnabled() && ONLINE_METHODS.includes(method)); }
+// MONEROO_METHODS=all : toutes les méthodes sur la page (utile en mode test)
+function methods(method) {
+  if (String(process.env.MONEROO_METHODS || '').trim().toLowerCase() === 'all') return null;
+  return [MONEROO_METHOD[method] || 'card_xof'];
 }
 
 async function moneroo(method, path, body) {
@@ -53,6 +58,13 @@ function requireAuth(req, res, next) {
   try { req.user = jwt.verify(t, process.env.JWT_SECRET); next(); } catch { res.status(401).json({ error: 'Token invalide ou expiré' }); }
 }
 
+// Numéro au format international sans « + » (ex. 22370112233) ; un numéro malien à 8 chiffres reçoit l'indicatif 223
+function intlPhone(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 8) d = '223' + d;
+  return d.length >= 8 ? d : undefined;
+}
 const dueOf = (b) => Number(b.price_fcfa || 0) + Number((b.options && b.options.activation_fee_fcfa) || 0);
 
 // Réservations par carte jamais payées : annulées au bout de 2 h pour libérer la place
@@ -60,8 +72,8 @@ async function cancelStale() {
   try {
     const { rows } = await pool.query(
       `UPDATE bookings SET status='Annulé', payment_status='échoué', cancelled_at=now()
-       WHERE payment_method='card' AND payment_status='en_attente' AND status='En attente' AND created_at < now() - interval '${STALE_HOURS} hours'
-       RETURNING id, reference`);
+       WHERE payment_method = ANY($1) AND payment_provider='moneroo' AND payment_status='en_attente' AND status='En attente' AND created_at < now() - interval '${STALE_HOURS} hours'
+       RETURNING id, reference`, [ONLINE_METHODS]);
     rows.forEach((b) => adminEvents.emit('booking', { id: b.id, reference: b.reference, status: 'Annulé' }));
   } catch (e) { console.error('carte (annulation des impayés):', e.message); }
 }
@@ -132,8 +144,8 @@ pub.post('/card/start', requireAuth, async (req, res) => {
     const { rows } = await pool.query(
       `SELECT b.*, u.email AS user_email, u.full_name AS user_name, u.phone AS user_phone, l.title AS listing_title
        FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN users u ON u.id=b.user_id
-       WHERE b.user_id=$1 AND b.reference = ANY($2) AND b.payment_method='card' AND b.payment_status='en_attente' AND b.status='En attente'
-       ORDER BY b.created_at`, [req.user.userId, refs]);
+       WHERE b.user_id=$1 AND b.reference = ANY($2) AND b.payment_method = ANY($3) AND b.payment_status='en_attente' AND b.status='En attente'
+       ORDER BY b.created_at`, [req.user.userId, refs, ONLINE_METHODS]);
     if (!rows.length) return res.status(409).json({ error: 'Rien à payer : réservation déjà payée, annulée ou introuvable.' });
     const amount = rows.reduce((s, b) => s + dueOf(b), 0);
     const first = rows[0];
@@ -149,10 +161,10 @@ pub.post('/card/start', requireAuth, async (req, res) => {
         email: String(email || process.env.MONEROO_FALLBACK_EMAIL || 'paiements@taamasira.com').trim(),
         first_name: fullName[0] || 'Client',
         last_name: fullName.slice(1).join(' ') || fullName[0] || 'Taama Sira',
-        phone: String(first.contact_phone || first.user_phone || '').replace(/[^\d+]/g, '') || undefined,
+        phone: intlPhone((req.body && req.body.payer_phone) || first.contact_phone || first.user_phone),
       },
       metadata: { references: rows.map((b) => b.reference).join(','), user_id: String(req.user.userId) },
-      ...(methods() ? { methods: methods() } : {}),
+      ...(methods(first.payment_method) ? { methods: methods(first.payment_method) } : {}),
     });
     await pool.query(
       `UPDATE bookings SET options = COALESCE(options::jsonb,'{}'::jsonb) || jsonb_build_object('card_payment_id', $2::text, 'card_status', 'en cours') WHERE id = ANY($1::uuid[])`,
@@ -196,4 +208,4 @@ hooks.post('/moneroo', async (req, res) => {
   }
 });
 
-module.exports = { pub, hooks, settle, isEnabled };
+module.exports = { pub, hooks, settle, isEnabled, paidOnline };

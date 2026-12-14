@@ -18,6 +18,7 @@ const pool = require('../db');
 const { getLiveCommissionRate } = require('../utils/finance');
 const { notifyUser } = require('../utils/userPush');
 const adminEvents = require('../adminEvents');
+const { paidOnline } = require('./cardPayments');
 
 const API = 'https://api.duffel.com';
 const EUR_XOF = 655.957; // parité fixe
@@ -251,7 +252,7 @@ pub.post('/book', requireAuth, async (req, res) => {
     status: 'à émettre',
     test: isTestMode(),
   };
-  const isCard = b.payment_method === 'card'; // payé ensuite sur la page Moneroo
+  const isCard = paidOnline(b.payment_method); // payé ensuite via Moneroo (carte, Orange Money, Moov)
   const subtitle = `${fromLabel || seg0.origin.iata_code} → ${toLabel || segN.destination.iata_code} · ${item.flightNo}`;
   const client = await pool.connect();
   try {
