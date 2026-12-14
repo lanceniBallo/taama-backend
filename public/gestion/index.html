@@ -1065,7 +1065,7 @@ document.getElementById("bookingsTableBody").addEventListener("click", async (e)
   loadBookings();
 });
 
-const DUFFEL_PILLS = { "à émettre": ["wait pill", "À émettre"], "en cours": ["wait pill", "Émission…"], "émis": ["pill", "Émis"] };
+const DUFFEL_PILLS = { "à émettre": ["wait pill", "À émettre"], "en cours": ["wait pill", "Émission…"], "émis": ["pill", "Émis"], "bloqué": ["cancel pill", "Bloqué (fraude)"] };
 async function loadDuffel() {
   const card = document.getElementById("duffelCard"), body = document.getElementById("duffelTableBody");
   try {
@@ -1073,13 +1073,13 @@ async function loadDuffel() {
     const list = data.bookings || [];
     if (!data.enabled && !list.length) { card.style.display = "none"; return; }
     card.style.display = "";
-    const todo = list.filter((b) => b.status === "En attente" && b.duffel && b.duffel.status !== "émis").length;
+    const todo = list.filter((b) => b.status === "En attente" && b.duffel && b.duffel.status !== "émis" && b.duffel.status !== "bloqué").length;
     document.getElementById("duffelSub").textContent = (data.enabled ? (data.test ? "Mode TEST Duffel (billets fictifs) · " : "") : "⚠ DUFFEL_ACCESS_TOKEN absent sur Railway · ") + (todo ? `${todo} billet${todo > 1 ? "s" : ""} à émettre` : "Aucun billet en attente");
     if (!list.length) { body.innerHTML = `<tr><td colspan="7" style="opacity:.6">Aucun vol international réservé pour le moment</td></tr>`; return; }
     body.innerHTML = list.map((b) => {
       const d = b.duffel || {}, m = b.listing_metadata || {};
       const st = b.status === "Annulé" ? ["cancel pill", "Annulé"] : (DUFFEL_PILLS[d.status] || ["pill", d.status || "—"]);
-      const canIssue = b.status === "En attente" && b.payment_status === "payé" && d.status !== "émis" && d.status !== "en cours";
+      const canIssue = b.status === "En attente" && b.payment_status === "payé" && d.status !== "émis" && d.status !== "en cours" && d.status !== "bloqué";
       return `<tr>
         <td>${b.created_at ? new Date(b.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
         <td class="gold">${esc(b.reference)}</td>
