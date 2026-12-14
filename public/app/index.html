@@ -4125,7 +4125,10 @@ function TaamaApp() {
         user={user}
         activationFee={activationFee}
         back={() => setScreen(checkoutItem.mode === "vol" ? "recap" : checkoutItem.mode === "taxi" ? "taxi" : (checkoutItem.mode === "bus" || checkoutItem.mode === "hotel" || checkoutItem.mode === "vehicle") ? "buspassenger" : "home")}
-        onPay={handlePay}
+        onPay={async (...a) => {
+          try { return await handlePay(...a); }
+          catch (e) { if (e.status === 401) { alert(e.message); handleLogout(); } throw e; }
+        }}
       />
     ),
     confirmation: checkoutItem && (

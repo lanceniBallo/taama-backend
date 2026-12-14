@@ -257,6 +257,8 @@ pub.post('/book', requireAuth, async (req, res) => {
   // Payé seulement quand l'argent est reçu (carte, webhook Mobile Money ou admin) : jamais de billet émis sans paiement
   const paidNow = !isCard && simulatedPaymentsAllowed();
   const subtitle = `${fromLabel || seg0.origin.iata_code} → ${toLabel || segN.destination.iata_code} · ${item.flightNo}`;
+  const me = await pool.query('SELECT id FROM users WHERE id=$1', [req.user.userId]);
+  if (!me.rows.length) return res.status(401).json({ error: "Votre session n'est plus valide. Reconnectez-vous avec votre numéro, puis refaites la réservation." }); // compte supprimé : jeton resté dans le téléphone
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
