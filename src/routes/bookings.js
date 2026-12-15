@@ -21,7 +21,7 @@ function requireAuth(req,res,next){
 function makeReference(){ return 'TM-' + crypto.randomBytes(5).toString('hex').toUpperCase(); }
 
 router.get('/', requireAuth, async(req,res)=>{
-  try{ await ensureFeatureTables(); const {rows}=await pool.query(`SELECT b.*,l.title,l.subtitle,l.icon,l.accent_color,l.type AS listing_type,l.metadata AS listing_metadata,p.name AS partner_name,(SELECT r.rating FROM reviews r WHERE r.booking_id=b.id) AS my_rating FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN partners p ON p.id=l.partner_id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.userId]); return res.json(rows); }
+  try{ await ensureFeatureTables(); const me=await pool.query('SELECT 1 FROM users WHERE id=$1',[req.user.userId]); if(!me.rows.length) return res.status(401).json({error:'Compte introuvable, reconnectez-vous'}); const {rows}=await pool.query(`SELECT b.*,l.title,l.subtitle,l.icon,l.accent_color,l.type AS listing_type,l.metadata AS listing_metadata,p.name AS partner_name,(SELECT r.rating FROM reviews r WHERE r.booking_id=b.id) AS my_rating FROM bookings b JOIN listings l ON l.id=b.listing_id LEFT JOIN partners p ON p.id=l.partner_id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.user.userId]); return res.json(rows); }
   catch(err){console.error(err.message);return res.status(500).json({error:'Erreur serveur'});}
 });
 
@@ -68,7 +68,8 @@ router.post('/', requireAuth, async(req,res)=>{
       await client.query('BEGIN');
       // Frais du code SMS d'inscription : une seule fois, sur la première réservation (verrou sur le client)
       await activationFee.ensure();
-      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.userId]);
+      const me=await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.userId]);
+      if(!me.rows.length){await client.query('ROLLBACK');return res.status(401).json({error:"Votre session n'est plus valide. Reconnectez-vous avec votre numéro, puis refaites la réservation."});} // compte supprimé : jeton resté dans le téléphone
       const fee=await activationFee.feeDueFor(req.user.userId,client); // seulement si inscrit avec un code SMS
 
       const opts={...(options&&typeof options==='object'?options:{})};
