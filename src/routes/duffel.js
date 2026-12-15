@@ -11,9 +11,16 @@
 //   DUFFEL_ORDER_FEE_FCFA     frais Duffel par billet, ajoutés au coût (défaut 2000 FCFA ≈ 3 $)
 //   DUFFEL_FALLBACK_EMAIL     e-mail mis sur le billet si le client n'en donne pas (défaut billets@taamasira.com)
 //   DUFFEL_FX_USD / _GBP / …  taux de secours en FCFA si le service de change ne répond pas
+//
+// Détection de fraude Duffel (active à partir du 1er février 2027) :
+//   - l'adresse IP et le navigateur (user agent) du client sont notés au moment où il réserve (POST /duffel/book),
+//     puis envoyés à Duffel à l'émission du billet (en-têtes x-duffel-device-ip et x-duffel-device-user-agent) ;
+//   - si Duffel bloque un billet pour risque de fraude, la réservation passe « bloqué » et ne peut plus être émise :
+//     on ne réessaie jamais, et le numéro de demande Duffel est gardé pour leur support. Le client ne voit jamais la raison.
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const net = require('net');
 const pool = require('../db');
 const { getLiveCommissionRate } = require('../utils/finance');
 const { notifyUser } = require('../utils/userPush');
@@ -30,7 +37,7 @@ function token() { return String(process.env.DUFFEL_ACCESS_TOKEN || '').trim(); 
 function isEnabled() { return Boolean(token()); }
 function isTestMode() { return token().startsWith('duffel_test_'); }
 
-async function duffel(method, path, body) {
+async function duffel(method, path, body, extraHeaders) {
   const res = await fetch(API + path, {
     method,
     headers: {
@@ -38,6 +45,7 @@ async function duffel(method, path, body) {
       'Duffel-Version': 'v2',
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...(extraHeaders || {}),
     },
     body: body ? JSON.stringify({ data: body }) : undefined,
   });
@@ -47,9 +55,41 @@ async function duffel(method, path, body) {
     const err = new Error(e.message || e.title || `Duffel ${res.status}`);
     err.status = res.status;
     err.code = e.code;
+    err.type = e.type;
+    // Numéro de la demande, à donner au support Duffel si un refus paraît faux
+    err.requestId = res.headers.get('x-request-id') || (json.meta && json.meta.request_id) || null;
     throw err;
   }
   return json.data;
+}
+
+// ---------- Appareil du client (pour la détection de fraude Duffel) ----------
+// Sur Railway, l'en-tête X-Real-IP donne l'adresse IP réelle du client.
+function clientIp(req) {
+  const candidates = [
+    req.headers['x-real-ip'],
+    String(req.headers['x-forwarded-for'] || '').split(',').pop(),
+    req.socket && req.socket.remoteAddress,
+  ];
+  for (const raw of candidates) {
+    const ip = String(raw || '').trim().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '');
+    if (net.isIP(ip)) return ip;
+  }
+  return null;
+}
+function deviceDetails(req) {
+  const ua = String(req.headers['user-agent'] || '').replace(/[\r\n]/g, ' ').trim().slice(0, 512);
+  return { ip: clientIp(req), user_agent: ua || null, captured_at: new Date().toISOString() };
+}
+// En-têtes acceptés par Duffel à la création d'une commande (facultatifs : une valeur invalide est ignorée)
+function deviceHeaders(device) {
+  const h = {};
+  if (device && device.ip && net.isIP(device.ip)) h['x-duffel-device-ip'] = device.ip;
+  if (device && device.user_agent) h['x-duffel-device-user-agent'] = device.user_agent;
+  return h;
+}
+function isFraudBlock(err) {
+  return Boolean(err && (err.type === 'fraud_error' || err.code === 'high_fraud_risk'));
 }
 
 // ---------- Villes -> codes IATA ----------
@@ -250,6 +290,7 @@ pub.post('/book', requireAuth, async (req, res) => {
       doc_country: countryCode(p.docPays, countryCode(p.nationalite, 'ML')),
     },
     identity_documents_required: Boolean(offer.passenger_identity_documents_required),
+    device: deviceDetails(req), // envoyé à Duffel à l'émission (détection de fraude)
     status: 'à émettre',
     test: isTestMode(),
   };
@@ -332,6 +373,7 @@ admin.post('/duffel/:id/issue', requireAdmin, async (req, res) => {
     const d = b && b.options && b.options.duffel;
     if (!d) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Réservation Duffel introuvable' }); }
     if (d.order_id) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Billet déjà émis (PNR ' + d.booking_reference + ')' }); }
+    if (d.status === 'bloqué') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Duffel a bloqué ce billet pour risque de fraude. Ne réessaie pas : vérifie le client, puis contacte le support Duffel avec le numéro de demande ' + (d.fraud_request_id || '(inconnu)') + '.' }); }
     if (b.status !== 'En attente' || b.payment_status !== 'payé') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Réservation annulée ou non payée' }); }
     // On marque "en cours" pour éviter un double achat si on clique deux fois
     await client.query(`UPDATE bookings SET options = jsonb_set(options::jsonb, '{duffel,status}', '"en cours"') WHERE id=$1`, [b.id]);
@@ -378,7 +420,7 @@ admin.post('/duffel/:id/issue', requireAdmin, async (req, res) => {
       passengers: [pax],
       payments: [{ type: 'balance', currency: offer.total_currency, amount: offer.total_amount }],
       metadata: { taama_reference: b.reference },
-    });
+    }, deviceHeaders(d.device));
     const tickets = (order.documents || []).filter((x) => x.type === 'electronic_ticket').map((x) => x.unique_identifier);
     const patch = { status: 'émis', order_id: order.id, booking_reference: order.booking_reference, tickets, issued_at: new Date().toISOString(), paid_amount: offer.total_amount, paid_currency: offer.total_currency, last_error: null };
     const { rows } = await pool.query(
@@ -388,10 +430,17 @@ admin.post('/duffel/:id/issue', requireAdmin, async (req, res) => {
     adminEvents.emit('booking', { id: b.id, reference: b.reference, status: 'Confirmé' });
     return res.json({ success: true, booking: rows[0], pnr: order.booking_reference, tickets });
   } catch (err) {
-    console.error('duffel issue:', err.message);
-    await setStatus({ status: 'à émettre', last_error: String(err.message).slice(0, 200) }).catch(() => {});
-    return res.status(502).json({ error: 'Duffel a refusé l\'émission : ' + err.message });
+    const rid = err.requestId || null;
+    console.error('duffel issue:', err.message, rid ? '(request-id ' + rid + ')' : '');
+    if (isFraudBlock(err)) {
+      // Ne jamais réessayer une demande refusée pour fraude (consigne Duffel)
+      await setStatus({ status: 'bloqué', fraud_request_id: rid, blocked_at: new Date().toISOString(), last_error: 'Bloqué par Duffel : risque de fraude' + (rid ? ' · demande ' + rid : '') }).catch(() => {});
+      adminEvents.emit('booking', { id: b.id, reference: b.reference, status: 'Bloqué (fraude)' });
+      return res.status(409).json({ error: 'Duffel a bloqué ce billet pour risque de fraude. Ne réessaie pas : vérifie le client (paiement, identité), puis contacte le support Duffel avec le numéro de demande ' + (rid || '(inconnu)') + '. Si c\'est une fraude, annule et rembourse la réservation.' });
+    }
+    await setStatus({ status: 'à émettre', last_error: (String(err.message) + (rid ? ' · demande ' + rid : '')).slice(0, 250) }).catch(() => {});
+    return res.status(502).json({ error: 'Duffel a refusé l\'émission : ' + err.message + (rid ? ' (numéro de demande ' + rid + ')' : '') });
   }
 });
 
-module.exports = { pub, admin, _test: { toIata, priceFcfa, e164, signature, mapOffer } };
+module.exports = { pub, admin, _test: { toIata, priceFcfa, e164, signature, mapOffer, clientIp, deviceDetails, deviceHeaders, isFraudBlock } };
