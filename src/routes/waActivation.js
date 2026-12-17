@@ -172,7 +172,8 @@ hooks.post('/whatsapp', async (req, res) => {
   } catch (e) { console.error('webhook whatsapp:', e.message); }
 });
 
-// SMS reçus sur la puce Taama Sira, transmis par l'appli « SMS Gateway for Android » (événement sms:received).
+// SMS reçus sur la puce Taama Sira, transmis par l'appli « SMS Gateway for Android » (événement sms:received)
+// ou par l'appli « SMS Gateway » d'InfiniReach (événement message.inbound, adresse avec ?token=…).
 // Signature : HMAC-SHA256(corps brut + X-Timestamp) avec la clé de l'appli (Paramètres > Webhooks > Signing Key).
 function smsWebhookAllowed(req) {
   const token = process.env.SMS_GATEWAY_WEBHOOK_TOKEN;
@@ -193,6 +194,8 @@ hooks.post('/sms', async (req, res) => {
     await ensure();
     const b = req.body || {};
     if (b.event === 'sms:received' && b.payload) await handleIncoming(b.payload.sender, b.payload.message || '', 'sms');
+    // Appli « SMS Gateway » d'InfiniReach (tableau de bord app.infinireach.io) : événement message.inbound
+    else if (b.event === 'message.inbound' && b.data) await handleIncoming(b.data.from, b.data.body || '', 'sms');
   } catch (e) { console.error('webhook sms:', e.message); }
 });
 
