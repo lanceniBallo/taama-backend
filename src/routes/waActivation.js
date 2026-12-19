@@ -175,9 +175,11 @@ hooks.post('/whatsapp', async (req, res) => {
 // SMS reçus sur la puce Taama Sira, transmis par l'appli « SMS Gateway for Android » (événement sms:received)
 // ou par l'appli « SMS Gateway » d'InfiniReach (événement message.inbound, adresse avec ?token=…).
 // Signature : HMAC-SHA256(corps brut + X-Timestamp) avec la clé de l'appli (Paramètres > Webhooks > Signing Key).
+// Le jeton peut aussi être placé à la fin du chemin (…/webhooks/sms/XXXX), pour les applis qui retirent le « ?token= ».
 function smsWebhookAllowed(req) {
   const token = process.env.SMS_GATEWAY_WEBHOOK_TOKEN;
-  if (token && token.length >= 16 && safeEqual(String(req.query.token || ''), token)) return true;
+  const given = String(req.query.token || (req.params && req.params.token) || '');
+  if (token && token.length >= 16 && safeEqual(given, token)) return true;
   const key = process.env.SMS_GATEWAY_SIGNING_KEY;
   const sig = String(req.headers['x-signature'] || '');
   const ts = String(req.headers['x-timestamp'] || '');
@@ -187,8 +189,18 @@ function smsWebhookAllowed(req) {
   return safeEqual(sig.toLowerCase(), expected);
 }
 
-hooks.post('/sms', async (req, res) => {
-  if (!smsWebhookAllowed(req)) return res.status(403).end();
+hooks.post(['/sms', '/sms/:token'], async (req, res) => {
+  if (!smsWebhookAllowed(req)) {
+    // Raison du refus dans les journaux (sans jamais écrire le jeton) pour savoir quoi corriger chez l'expéditeur.
+    const given = String(req.query.token || req.params.token || '');
+    console.warn('webhook sms refusé:', JSON.stringify({
+      ua: String(req.headers['user-agent'] || '').slice(0, 60),
+      jeton: given ? `présent mais différent (${given.length} car.)` : 'absent',
+      signature: req.headers['x-signature'] ? 'présente' : 'absente',
+      event: (req.body && req.body.event) || null,
+    }));
+    return res.status(403).end();
+  }
   res.sendStatus(200);
   try {
     await ensure();
