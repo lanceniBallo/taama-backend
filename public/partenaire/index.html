@@ -223,6 +223,14 @@
     width:48px; height:48px; border-radius:24px; background: linear-gradient(135deg, var(--gold), var(--clay));
     display:flex; align-items:center; justify-content:center; font-size:20px;
   }
+  .settings-company .avatar.has-logo { background:#fff; border:1px solid #E6E1D6; }
+  .settings-company .avatar img { width:100%; height:100%; object-fit:contain; border-radius:inherit; }
+  .settings-company .avatar-wrap { position:relative; cursor:pointer; flex-shrink:0; }
+  .settings-company .avatar-cam { position:absolute; right:-4px; bottom:-4px; width:22px; height:22px; border-radius:11px; background:var(--navy); color:#fff; font-size:11px; display:flex; align-items:center; justify-content:center; border:2px solid #fff; }
+  .logo-actions { display:flex; gap:8px; margin-top:4px; }
+  .logo-btn { flex:1; text-align:center; padding:10px; border-radius:10px; font-weight:700; font-size:13.5px; cursor:pointer; background:var(--navy); color:#fff; }
+  .logo-btn.ghost { background:#fff; color:var(--danger); border:1px solid #E6C9C9; flex:0 0 auto; padding:10px 14px; }
+  .logo-hint { font-size:11.5px; color:#888; margin-top:8px; }
   .settings-company .name { font-weight:700; color:var(--navy); font-size:14.5px; }
 
   /* ---------- Offers ---------- */
@@ -580,12 +588,21 @@
       <div class="settings-body">
         <div class="settings-section">
           <div class="settings-company">
-            <div class="avatar" id="settings-avatar"></div>
+            <div class="avatar-wrap" id="logo-pick-avatar" title="Changer le logo">
+              <div class="avatar" id="settings-avatar"></div>
+              <div class="avatar-cam">📷</div>
+            </div>
             <div>
               <div class="name" id="settings-company-name"></div>
               <div class="role" id="settings-role"></div>
             </div>
           </div>
+          <div class="logo-actions">
+            <div class="logo-btn" id="logo-pick-btn">Ajouter le logo de l'entreprise</div>
+            <div class="logo-btn ghost" id="logo-remove-btn" style="display:none;">Retirer</div>
+          </div>
+          <div class="logo-hint">Votre logo apparaît à côté de vos offres dans l'appli Taama Sira.</div>
+          <input type="file" id="logo-input" accept="image/*" style="display:none;">
         </div>
         <div class="settings-section">
           <div class="settings-row">
@@ -1007,7 +1024,8 @@ $("login-btn").addEventListener("click", async () => {
 async function openMain() {
   const displayName = state.partner ? state.partner.name : state.category.label;
   $("main-sector").textContent = displayName;
-  $("settings-avatar").textContent = state.category.icon;
+  renderLogo();
+  loadProfile();
   $("settings-company-name").textContent = displayName;
   $("settings-role").textContent = "Rôle : Gérant";
   showScreen("screen-main");
@@ -1017,6 +1035,106 @@ async function openMain() {
   if (pushSupported && Notification.permission === "granted") enablePush(false);
   else setPushUI(false);
 }
+
+/* ---------------- LOGO DE L'ENTREPRISE ---------------- */
+function partnerLogoUrl() {
+  const u = state.partner && state.partner.logo_url;
+  return typeof u === "string" && u ? (u.startsWith("/media/") ? API_BASE + u : u) : null;
+}
+function renderLogo() {
+  const av = $("settings-avatar");
+  const url = partnerLogoUrl();
+  av.innerHTML = "";
+  av.classList.toggle("has-logo", !!url);
+  if (url) {
+    const img = document.createElement("img");
+    img.src = url; img.alt = "Logo";
+    img.onerror = () => { av.classList.remove("has-logo"); av.textContent = state.category.icon; };
+    av.appendChild(img);
+  } else av.textContent = state.category.icon;
+  $("logo-pick-btn").textContent = url ? "Changer le logo" : "Ajouter le logo de l'entreprise";
+  $("logo-remove-btn").style.display = url ? "" : "none";
+}
+function saveLogoLocally(url) {
+  if (!state.partner) return;
+  state.partner.logo_url = url;
+  localStorage.setItem("taama_partner_data", JSON.stringify(state.partner));
+  renderLogo();
+}
+async function loadProfile() {
+  try {
+    const res = await fetch(`${API_BASE}/partner/profile`, { headers: { "Authorization": `Bearer ${state.token}` } });
+    if (!res.ok) return;
+    const p = await res.json();
+    if (state.partner && (p.logo_url || null) !== (state.partner.logo_url || null)) saveLogoLocally(p.logo_url || null);
+  } catch (_) {}
+}
+// Logo réduit à 512 px max, en PNG pour garder la transparence
+function shrinkLogo(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * r));
+      c.height = Math.max(1, Math.round(img.naturalHeight * r));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => {
+        if (b && b.size <= 1.5 * 1024 * 1024) return resolve(b);
+        c.toBlob(j => j ? resolve(j) : reject(new Error("conversion")), "image/jpeg", 0.9);
+      }, "image/png");
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("lecture")); };
+    img.src = url;
+  });
+}
+let logoBusy = false;
+async function uploadLogo(file) {
+  if (!file || logoBusy) return;
+  if (!/^image\//.test(file.type)) return toast("Choisissez une image (JPEG ou PNG)");
+  logoBusy = true;
+  $("logo-pick-btn").textContent = "Envoi du logo…";
+  try {
+    const blob = await shrinkLogo(file);
+    const res = await fetch(`${API_BASE}/partner/logo`, {
+      method: "PUT",
+      headers: { "Content-Type": blob.type || "image/png", "Authorization": `Bearer ${state.token}` },
+      body: blob,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Envoi impossible");
+    saveLogoLocally(data.logo_url);
+    toast("Logo enregistré ✓");
+  } catch (err) {
+    toast("Logo non envoyé : " + (err.message || "réessayez"));
+    renderLogo();
+  } finally { logoBusy = false; }
+}
+async function removeLogo() {
+  if (logoBusy || !confirmTwice("logo-remove-btn", "Confirmer ?")) return;
+  logoBusy = true;
+  try {
+    const res = await fetch(`${API_BASE}/partner/logo`, { method: "DELETE", headers: { "Authorization": `Bearer ${state.token}` } });
+    if (!res.ok) throw new Error();
+    saveLogoLocally(null);
+    toast("Logo retiré");
+  } catch (_) { toast("Impossible de retirer le logo"); renderLogo(); }
+  finally { logoBusy = false; }
+}
+// Deux appuis pour retirer (sans fenêtre de confirmation)
+function confirmTwice(id, label) {
+  const el = $(id);
+  if (el.dataset.armed === "1") { el.dataset.armed = ""; el.textContent = "Retirer"; return true; }
+  el.dataset.armed = "1"; el.textContent = label;
+  setTimeout(() => { if (el.dataset.armed === "1") { el.dataset.armed = ""; el.textContent = "Retirer"; } }, 4000);
+  return false;
+}
+$("logo-pick-btn").addEventListener("click", () => $("logo-input").click());
+$("logo-pick-avatar").addEventListener("click", () => $("logo-input").click());
+$("logo-remove-btn").addEventListener("click", removeLogo);
+$("logo-input").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; uploadLogo(f); });
 
 let knownBookingIds = null; // null = premier chargement (pas d'alerte)
 let knownRefundIds = new Set();

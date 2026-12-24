@@ -455,6 +455,7 @@ async function fetchListings(type) {
       conditions: m.conditions || "",
       availability: m.availability || "",
       agency: l.partner_name || "",
+      agencyLogo: typeof l.partner_logo === "string" && l.partner_logo ? mediaUrl(l.partner_logo) : null, // logo de l'entreprise
       // champs billets/transport
       company: l.title,
       depart: [m.date ? new Date(m.date + "T00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "", m.time].filter(Boolean).join(" · "),
@@ -1460,6 +1461,18 @@ function dayLabel(iso) {
 function addDays(iso, n) { const d = new Date(iso + "T00:00"); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
 const kFCFA = (n) => Number(n || 0).toLocaleString("fr-FR").replace(/[  ,]/g, " ");
 
+// Logo de l'entreprise, ou ses initiales s'il n'y en a pas
+function PartnerLogo({ name, logo, size = 44 }) {
+  const [broken, setBroken] = useState(false);
+  const [bg, fg] = avatarColor(name);
+  if (logo && !broken) return (
+    <div className="rounded-full overflow-hidden shrink-0 flex items-center justify-center" style={{ width: size, height: size, background: "#FFFFFF", border: "1px solid #E6E8EE" }}>
+      <img src={logo} alt={"Logo " + (name || "")} onError={() => setBroken(true)} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+    </div>
+  );
+  return <div className="rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ width: size, height: size, background: bg, color: fg }}>{initials(name)}</div>;
+}
+
 function TripCard({ r, from, to, mode, onChoose }) {
   const [bg, fg] = avatarColor(r.company);
   const dur = durationText(r.timeHHMM, r.arrTime);
@@ -1468,7 +1481,7 @@ function TripCard({ r, from, to, mode, onChoose }) {
   return (
     <button onClick={onChoose} className="w-full text-left bg-white rounded-2xl p-4 active:scale-[0.99] transition-transform" style={{ color: "#0F1B31" }}>
       <div className="flex items-center gap-3">
-        <div className="w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0" style={{ background: bg, color: fg }}>{initials(r.company)}</div>
+        <PartnerLogo name={r.company} logo={r.agencyLogo} />
         <div className="flex-1 min-w-0">
           <div className="text-[15px] font-semibold truncate">{r.company}</div>
           {r.ratingAvg ? <div className="text-xs" style={{ color: "#6B7690" }}><span style={{ color: "#F5B323" }}>★</span> <b style={{ color: "#0F1B31" }}>{String(r.ratingAvg.toFixed(1)).replace(".", ",")}</b> ({r.ratingCount})</div>
@@ -1842,7 +1855,10 @@ function ItemDetail({ item, back, onBook }) {
       </div>
 
       <div className="px-5 mt-4 flex items-center justify-between">
-        <div className="text-sm" style={{ color: "#FFFFFF99" }}>{item.agency}</div>
+        <div className="flex items-center gap-2 min-w-0">
+          {item.agencyLogo && <PartnerLogo name={item.agency} logo={item.agencyLogo} size={32} />}
+          <div className="text-sm truncate" style={{ color: "#FFFFFF99" }}>{item.agency}</div>
+        </div>
         <div className="text-sm" style={{ fontFamily: "'IBM Plex Mono', monospace", color: "#FFFFFF" }}>{item.price}</div>
       </div>
 
