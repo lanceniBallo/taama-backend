@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Taama Sira Partenaire</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -35,7 +35,6 @@
   #app {
     max-width: 480px;
     margin: 0 auto;
-    position: fixed; inset: 0;
     height: 100vh;
     height: 100dvh;
     background: var(--navy);
@@ -43,6 +42,9 @@
     flex-direction: column;
     overflow: hidden;
     position: relative;
+    /* Bords gauche/droite (téléphone tenu à l'horizontale, encoche) */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
   }
   .screen { flex: 1; display: none; flex-direction: column; overflow: hidden; animation: fadeIn .25s ease; }
   .screen.active { display: flex; }
