@@ -18,6 +18,7 @@ function ensure() {
       data BYTEA NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
       .then(() => pool.query('CREATE INDEX IF NOT EXISTS media_partner_idx ON media(partner_id)'))
+      .then(() => pool.query('ALTER TABLE partners ADD COLUMN IF NOT EXISTS logo_url TEXT'))
       .catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -47,6 +48,44 @@ partner.post('/photos', requirePartner,
       return res.status(201).json({ id: rows[0].id, url: `/media/${rows[0].id}` });
     } catch (e) { console.error('upload photo:', e.message); return res.status(500).json({ error: 'Erreur serveur' }); }
   });
+
+// Logo de l'entreprise (appli partenaire > Paramètres) : montré aux clients à côté de ses offres
+partner.get('/profile', requirePartner, async (req, res) => {
+  try {
+    await ensure();
+    const { rows } = await pool.query('SELECT id, name, type, logo_url FROM partners WHERE id = $1', [req.partnerId]);
+    if (!rows[0]) return res.status(404).json({ error: 'Partenaire introuvable' });
+    return res.json(rows[0]);
+  } catch (e) { console.error('profil partenaire:', e.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+});
+partner.put('/logo', requirePartner,
+  express.raw({ type: ['image/*', 'application/octet-stream'], limit: MAX_BYTES }),
+  async (req, res) => {
+    const buf = Buffer.isBuffer(req.body) ? req.body : null;
+    if (!buf || !buf.length) return res.status(400).json({ error: 'Aucune image reçue' });
+    const mime = sniff(buf);
+    if (!mime) return res.status(415).json({ error: 'Format non accepté (JPEG, PNG ou WebP)' });
+    try {
+      await ensure();
+      const { rows: old } = await pool.query('SELECT logo_url FROM partners WHERE id = $1', [req.partnerId]);
+      const { rows } = await pool.query('INSERT INTO media (partner_id, mime, data) VALUES ($1,$2,$3) RETURNING id', [req.partnerId, mime, buf]);
+      const url = `/media/${rows[0].id}`;
+      await pool.query('UPDATE partners SET logo_url = $1 WHERE id = $2', [url, req.partnerId]);
+      const prev = old[0] && /^\/media\/([0-9a-f-]{36})$/i.exec(old[0].logo_url || '');
+      if (prev) await pool.query('DELETE FROM media WHERE id = $1 AND partner_id = $2', [prev[1], req.partnerId]);
+      return res.json({ logo_url: url });
+    } catch (e) { console.error('logo partenaire:', e.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+  });
+partner.delete('/logo', requirePartner, async (req, res) => {
+  try {
+    await ensure();
+    const { rows: old } = await pool.query('SELECT logo_url FROM partners WHERE id = $1', [req.partnerId]);
+    await pool.query('UPDATE partners SET logo_url = NULL WHERE id = $1', [req.partnerId]);
+    const prev = old[0] && /^\/media\/([0-9a-f-]{36})$/i.exec(old[0].logo_url || '');
+    if (prev) await pool.query('DELETE FROM media WHERE id = $1 AND partner_id = $2', [prev[1], req.partnerId]);
+    return res.json({ logo_url: null });
+  } catch (e) { console.error('logo partenaire:', e.message); return res.status(500).json({ error: 'Erreur serveur' }); }
+});
 
 const pub = express.Router();
 pub.get('/:id', async (req, res) => {

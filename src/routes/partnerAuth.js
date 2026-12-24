@@ -19,7 +19,7 @@ router.post("/partner-login", rateLimit({ windowMs: 10 * 60 * 1000, max: 10, key
 
   try {
     const result = await pool.query(
-      "SELECT id, name, type, is_active FROM partners WHERE access_code_hash = $1",
+      "SELECT id, name, type, is_active, to_jsonb(partners)->>'logo_url' AS logo_url FROM partners WHERE access_code_hash = $1",
       [hash]
     );
     const partner = result.rows[0];
@@ -36,7 +36,7 @@ router.post("/partner-login", rateLimit({ windowMs: 10 * 60 * 1000, max: 10, key
 
     res.json({
       token,
-      partner: { id: partner.id, name: partner.name, type: partner.type },
+      partner: { id: partner.id, name: partner.name, type: partner.type, logo_url: partner.logo_url || null },
     });
   } catch (err) {
     console.error("Erreur partner-login:", err.message);
